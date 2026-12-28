@@ -218,6 +218,7 @@ for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
  const park=(Math.abs(gx*7+gz*3)%8===0);
  if(park){
   box(scene,cx,0.18,cz,39,.25,39,new THREE.MeshStandardMaterial({color:0x789568}));
+  addStaticBox(cx,.18,cz,19.5,.125,19.5);
   continue;
  }
  const count=3+Math.floor(rand()*4);
@@ -326,6 +327,7 @@ landmark(-124,0,28,23,13,0xd8e1df,'HOSPITAL');
 landmark(124,0,26,22,11,0xc9c9c5,'POLICE');
 const airport=new THREE.Group();airport.position.set(220,0,220);scene.add(airport);
 box(airport,0,.05,0,165,.12,62,new THREE.MeshStandardMaterial({color:0x33383d,roughness:.95}));
+addStaticBox(220,.05,220,82.5,.06,31,roadPhysicsMaterial);
 for(let z=-24;z<=24;z+=12)box(airport,0,.13,z,3,.04,5,mats.line);
 for(let x=-72;x<=72;x+=12)box(airport,x,.13,0,5,.04,.35,mats.line);
 const terminalMat=new THREE.MeshStandardMaterial({color:0xb8c5c8,metalness:.25,roughness:.55});
