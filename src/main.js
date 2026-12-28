@@ -681,9 +681,9 @@ let cameraMode='third',headlightsOn=false,handbrakeOn=false;
 const headlights=[];
 for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);car.add(lamp);car.add(lamp.target);headlights.push(lamp);}
 const held=new Set();
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='l')toggleLights();if(e.key===' ')handbrakeOn=true;held.add(e.key.toLowerCase());held.add(e.key);});
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='l')toggleLights();if(e.key.toLowerCase()==='r')resetPlayerCar();if(e.key===' ')handbrakeOn=true;held.add(e.key.toLowerCase());held.add(e.key);});
 addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());held.delete(e.key);if(e.key===' ')handbrakeOn=false;});
-addEventListener('blur',()=>held.clear());
+addEventListener('blur',()=>{held.clear();handbrakeOn=false;});
 function toggleCamera(){
  cameraMode=cameraMode==='first'?'third':'first';
  document.querySelector('#cameraMode').textContent=cameraMode==='first'?'THIRD PERSON':'COCKPIT VIEW';
@@ -706,7 +706,12 @@ controls.querySelectorAll('button[data-key]').forEach(btn=>{
  btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);
  btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
 });
-let velocity=0,steerAngle=0,highQuality=false;
+let steerAngle=0,highQuality=false;
+function resetPlayerCar(){
+ carBody.position.set(0,1.06,0);carBody.velocity.setZero();carBody.angularVelocity.setZero();
+ carBody.force.setZero();carBody.torque.setZero();carBody.quaternion.set(0,0,0,1);
+}
+
 // Mouse/touch orbit camera: drag to circle the supercar; wheel to zoom.
 let orbitYaw=0,orbitPitch=.28,orbitRadius=11.5,dragging=false,lastPointerX=0,lastPointerY=0;
 renderer.domElement.style.cursor='grab';
@@ -841,31 +846,51 @@ function animate(){
  const reverse=held.has('s')||held.has('ArrowDown');
  const left=held.has('a')||held.has('ArrowLeft');
  const right=held.has('d')||held.has('ArrowRight');
- // Arcade-sim physics: gradual throttle, stronger braking, rolling resistance and speed-sensitive steering.
- if(forward)velocity=Math.min(velocity+7.2*dt,42);
- if(reverse)velocity=Math.max(velocity-17*dt,-9);
- if(!forward&&!reverse)velocity*=Math.pow(.986,dt*60);
- if(Math.abs(velocity)<.06)velocity=0;
+ // Apply engine, braking, tyre grip and steering forces to the rigid-body chassis.
+ const forwardAxis=carBody.quaternion.vmult(new CANNON.Vec3(0,0,-1));
+ const currentForwardSpeed=carBody.velocity.dot(forwardAxis);
+ if(forward&&currentForwardSpeed<42)carBody.applyLocalForce(new CANNON.Vec3(0,0,-12500),new CANNON.Vec3(0,0,0));
+ if(reverse){
+  if(currentForwardSpeed>1.2)carBody.applyLocalForce(new CANNON.Vec3(0,0,24500),new CANNON.Vec3(0,0,0));
+  else if(currentForwardSpeed>-9)carBody.applyLocalForce(new CANNON.Vec3(0,0,7600),new CANNON.Vec3(0,0,0));
+ }
+ const localVelocity=carBody.quaternion.clone().conjugate().vmult(carBody.velocity);
+ const lateralGrip=handbrakeOn?1.05:5.2;
+ carBody.applyLocalForce(new CANNON.Vec3(-localVelocity.x*1450*lateralGrip,0,0),new CANNON.Vec3(0,0,0));
  const steering=(left?1:0)-(right?1:0);
- const steerStrength=THREE.MathUtils.clamp(Math.abs(velocity)/7,0,1);
  steerAngle=THREE.MathUtils.damp(steerAngle,steering*.48,5,dt);
- if(Math.abs(velocity)>.25)car.rotation.y+=steerAngle*dt*1.75*Math.sign(velocity)*steerStrength;
- car.position.x-=Math.sin(car.rotation.y)*velocity*dt;
- car.position.z-=Math.cos(car.rotation.y)*velocity*dt;
- car.position.x=THREE.MathUtils.clamp(car.position.x,-295,295);
- car.position.z=THREE.MathUtils.clamp(car.position.z,-295,295);
- car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-steerAngle*.11*steerStrength,4,dt);
+ const steerStrength=THREE.MathUtils.clamp(Math.abs(currentForwardSpeed)/8,0,1);
+ carBody.angularDamping=handbrakeOn?.48:.82;
+ carBody.torque.y=steerAngle*steerStrength*11200*Math.sign(currentForwardSpeed||1);
+ // AI cars have their own collision bodies and follow marked city lanes.
+ traffic.forEach(v=>{
+  const b=v.body;
+  if(v.axis==='z'){
+   b.velocity.z=v.speed;b.velocity.x=THREE.MathUtils.clamp((v.laneX-b.position.x)*.8,-2,2);
+   if(b.position.z>300){b.position.z=-300;b.position.x=v.laneX;}
+  }else{
+   b.velocity.x=v.speed;b.velocity.z=THREE.MathUtils.clamp((v.laneZ-b.position.z)*.8,-2,2);
+   if(b.position.x>300){b.position.x=-300;b.position.z=v.laneZ;}
+  }
+ });
+ // Fixed-step rigid-body simulation resolves the car, traffic and city collisions.
+ physicsWorld.step(1/60,dt,4);
+ if(carBody.position.y<-5)resetPlayerCar();
+ const playerForward=carBody.quaternion.vmult(new CANNON.Vec3(0,0,-1));
+ let velocity=carBody.velocity.dot(playerForward);
+ if(velocity>42)carBody.velocity.vsub(playerForward.scale(velocity-42),carBody.velocity);
+ if(velocity<-9)carBody.velocity.vsub(playerForward.scale(velocity+9),carBody.velocity);
+ velocity=carBody.velocity.dot(playerForward);
+ car.position.set(carBody.position.x,carBody.position.y-1.03,carBody.position.z);
+ car.quaternion.set(carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w);
  speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);
  gearReadout.textContent=Math.abs(velocity)<.2?'P':velocity>0?'D':'R';
  steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);
  brakePedal.position.y=reverse?.04:.12;gasPedal.position.y=forward?.04:.12;
  wheelSpin.forEach(w=>w.rotation.x+=velocity*dt*2.1);
- // Traffic vehicles circulate on marked city roads.
- traffic.forEach((v,i)=>{
-  v.z+=v.speed*dt;
-  if(v.z>300)v.z=-300;
-  if(i<7){v.mesh.position.z=v.z;v.mesh.position.x=-62+(i%2)*124;}
-  else {v.mesh.position.x=v.z;v.mesh.position.z=62;}
+ traffic.forEach(v=>{
+  v.mesh.position.set(v.body.position.x,v.body.position.y-.85,v.body.position.z);
+  v.mesh.quaternion.set(v.body.quaternion.x,v.body.quaternion.y,v.body.quaternion.z,v.body.quaternion.w);
  });
  // Pedestrian strolling animation.
  pedestrians.forEach(p=>{
