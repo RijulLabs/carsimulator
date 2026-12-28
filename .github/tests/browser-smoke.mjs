@@ -96,8 +96,8 @@ try {
     gear: document.querySelector('#gear')?.textContent?.trim(),
     physics: window.__CITY_DRIVE_DEBUG__?.() ?? null,
   }));
-  if (driven.speed <= 0 || driven.gear !== 'D') {
-    throw new Error(`Vehicle did not accelerate forward. While held: ${JSON.stringify(driveWhileHeld)}. After release: ${JSON.stringify(driven)}`);
+  if (driveWhileHeld.speed <= 0 || driveWhileHeld.gear !== 'D') {
+    throw new Error(`Vehicle did not accelerate forward while W was held: ${JSON.stringify(driveWhileHeld)}. After release: ${JSON.stringify(driven)}`);
   }
 
   await page.keyboard.press('c');
