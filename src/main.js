@@ -581,8 +581,24 @@ float surfaceFine=surfaceNoise(vSurfaceNoisePosition*11.0);
 float surfaceVariation=(surfaceGrain-.5)*1.35+(surfaceFine-.5)*.32;
 diffuseColor.rgb*=1.0+surfaceVariation*uSurfaceNoiseStrength;`
   );
+  // Derivative-based procedural bump mapping: creates fine normal detail without image files.
+  shader.fragmentShader=shader.fragmentShader.replace(
+   '#include <normal_fragment_maps>',
+   `#include <normal_fragment_maps>
+float proceduralHeight=surfaceNoise(vSurfaceNoisePosition*5.2)*.72
+                    +surfaceNoise(vSurfaceNoisePosition*22.0)*.28;
+vec3 noiseViewDx=dFdx(-vViewPosition);
+vec3 noiseViewDy=dFdy(-vViewPosition);
+vec3 noiseR1=cross(noiseViewDy,normal);
+vec3 noiseR2=cross(normal,noiseViewDx);
+float noiseDet=dot(noiseViewDx,noiseR1);
+float noiseSafeDet=max(abs(noiseDet),1e-5);
+vec3 noiseGradient=(sign(noiseDet)/noiseSafeDet)*
+                   (dFdx(proceduralHeight)*noiseR1+dFdy(proceduralHeight)*noiseR2);
+normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);`
+  );
  };
- material.customProgramCacheKey=()=> 'maviyo-procedural-surface-noise-v1-'+strength.toFixed(4);
+ material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-v2-'+strength.toFixed(4);
  material.needsUpdate=true;
 }
 const noisyMaterials=new Set();
