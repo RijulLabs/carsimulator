@@ -100,14 +100,31 @@ try {
   }
 
   await page.keyboard.press('r');
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
   const reset = await page.evaluate(() => ({
     speed: Number(document.querySelector('#speed')?.textContent ?? 0),
     gear: document.querySelector('#gear')?.textContent?.trim(),
   }));
+  if (reset.gear !== 'P' || reset.speed > 3) {
+    throw new Error(`Vehicle reset did not return to rest: ${JSON.stringify(reset)}`);
+  }
 
+  // Canvas screenshots can time out on software WebGL runners. Keep capture
+  // optional so it cannot turn successful startup and control checks into a
+  // false failure; the error is still retained in the test report.
   fs.mkdirSync('artifacts', { recursive: true });
-  await page.screenshot({ path: 'artifacts/city-drive-smoke.png' });
+  let screenshotSaved = false;
+  let screenshotError = null;
+  try {
+    await page.locator('#world canvas').screenshot({
+      path: 'artifacts/city-drive-smoke.png',
+      timeout: 8000,
+      animations: 'disabled',
+    });
+    screenshotSaved = true;
+  } catch (error) {
+    screenshotError = error.message;
+  }
 
   console.log(JSON.stringify({
     initial,
@@ -115,6 +132,8 @@ try {
     cameraLabel,
     lightsLabel,
     reset,
+    screenshotSaved,
+    screenshotError,
     pageErrors,
     consoleErrors,
     failedScripts,
