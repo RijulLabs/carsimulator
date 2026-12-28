@@ -151,6 +151,19 @@ try {
     throw new Error(`Vehicle reset did not return to rest: ${JSON.stringify(reset)}`);
   }
 
+  const collisionResults = await page.evaluate(() =>
+    window.__CITY_DRIVE_COLLISION_PROBE__?.() ?? null
+  );
+  if (!collisionResults?.building?.colliderFound ||
+      !collisionResults.building.collisionEvent ||
+      !collisionResults.building.stoppedBeforeWall) {
+    throw new Error(`Building collision probe failed: ${JSON.stringify(collisionResults)}`);
+  }
+  if (!collisionResults?.traffic?.collisionEvent ||
+      !collisionResults.traffic.trafficMoved) {
+    throw new Error(`AI traffic collision probe failed: ${JSON.stringify(collisionResults)}`);
+  }
+
   const screenshotSaved = false;
   const screenshotError = 'Skipped in the smoke test: software WebGL capture is unstable on the CI runner.';
 
@@ -165,6 +178,7 @@ try {
     highGraphicsOn,
     highGraphicsOff,
     reset,
+    collisionResults,
     screenshotSaved,
     screenshotError,
     pageErrors,
