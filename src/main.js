@@ -992,7 +992,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    renderFrameCount,
    lastSimulationDelta,
    renderStats:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
-   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0)},
+   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0),carExterior:carExteriorBatchStats,cockpit:cockpitBatchStats},
    graphics:{highQuality,shadows:renderer.shadowMap.enabled,proceduralNoise:highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
    physicsBodies:physicsWorld.bodies.length
   })
