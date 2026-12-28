@@ -3,6 +3,7 @@ import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examp
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
 import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+import { Reflector } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js';
 
 const mount = document.querySelector('#world');
 const scene = new THREE.Scene();
@@ -518,6 +519,19 @@ for(const x of [-.25,.25]){
   for(let j=0;j<2;j++)box(steeringPivot,x+(x<0?.025:-.025),-.03+j*.035,.075,.025,.018,.012,chrome);
 }
 
+// Real-time planar reflection on a compact road surface beneath the car.
+// A modest render target keeps the mirror effect practical on lower-end devices.
+const roadReflection = new Reflector(new THREE.PlaneGeometry(9,14), {
+ textureWidth: 512,
+ textureHeight: 512,
+ clipBias: 0.003,
+ color: 0x87949b
+});
+roadReflection.rotation.x = -Math.PI / 2;
+roadReflection.position.set(car.position.x, 0.105, car.position.z);
+roadReflection.renderOrder = 1;
+scene.add(roadReflection);
+
 // Camera anchors: driver eye point and a chase camera point.
 const eyePoint=new THREE.Vector3(-.12,2.0,-.62);
 const lookPoint=new THREE.Vector3(-.12,1.98,-12);
@@ -749,6 +763,9 @@ function animate(){
   camera.lookAt(car.position.x,car.position.y+1.05,car.position.z);camera.fov=48;
  }
  camera.updateProjectionMatrix();
+ roadReflection.position.set(car.position.x, 0.105, car.position.z);
+ roadReflection.rotation.z = 0;
+ roadReflection.rotation.y = car.rotation.y;
  composer.render();
 }
 animate();
