@@ -32,6 +32,73 @@ const studioEnvironment = new RoomEnvironment();
 scene.environment = pmremGenerator.fromScene(studioEnvironment,0.04).texture;
 scene.environmentIntensity = 0.72;
 studioEnvironment.dispose();
+
+// Ray-marched volumetric fog volume. A low-cost 24-step shader creates
+// depth variation and soft density pockets without external fog textures.
+const volumetricFog = new THREE.Mesh(
+ new THREE.SphereGeometry(1,32,24),
+ new THREE.ShaderMaterial({
+  uniforms:{
+   uCameraLocal:{value:new THREE.Vector3()},
+   uTime:{value:0},
+   uDensity:{value:0.19},
+   uFogColor:{value:new THREE.Color(0xb9c8cf)}
+  },
+  vertexShader:`varying vec3 vFogLocalPosition;
+void main(){
+ vFogLocalPosition=position;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+}`,
+  fragmentShader:`varying vec3 vFogLocalPosition;
+uniform vec3 uCameraLocal;
+uniform float uTime;
+uniform float uDensity;
+uniform vec3 uFogColor;
+float fogHash(vec3 p){
+ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);
+}
+float fogNoise(vec3 p){
+ vec3 i=floor(p),f=fract(p);
+ f=f*f*(3.0-2.0*f);
+ float a=fogHash(i),b=fogHash(i+vec3(1,0,0));
+ float c=fogHash(i+vec3(0,1,0)),d=fogHash(i+vec3(1,1,0));
+ float e=fogHash(i+vec3(0,0,1)),g=fogHash(i+vec3(1,0,1));
+ float h=fogHash(i+vec3(0,1,1)),j=fogHash(i+vec3(1,1,1));
+ return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),
+            mix(mix(e,g,f.x),mix(h,j,f.x),f.y),f.z);
+}
+void main(){
+ vec3 ray=normalize(vFogLocalPosition-uCameraLocal);
+ float b=dot(uCameraLocal,ray);
+ float c=dot(uCameraLocal,uCameraLocal)-1.0;
+ float exitDistance=max(0.0,-b+sqrt(max(0.0,b*b-c)));
+ float opticalDepth=0.0;
+ const int STEPS=24;
+ float stepLength=exitDistance/float(STEPS);
+ for(int i=0;i<STEPS;i++){
+  float t=(float(i)+0.5)*stepLength;
+  vec3 p=uCameraLocal+ray*t;
+  float clouds=fogNoise(p*19.0+vec3(0.0,uTime*0.012,0.0));
+  float wisps=fogNoise(p*43.0-vec3(uTime*0.008));
+  float heightFade=smoothstep(-0.85,0.25,p.y)*(1.0-smoothstep(0.55,1.0,p.y));
+  float density=mix(0.55,1.35,clouds)*mix(0.72,1.18,wisps)*heightFade;
+  opticalDepth+=density*stepLength* uDensity;
+ }
+ float alpha=1.0-exp(-opticalDepth*2.8);
+ gl_FragColor=vec4(uFogColor,clamp(alpha,0.0,0.48));
+}`,
+  transparent:true,
+  depthWrite:false,
+  depthTest:false,
+  side:THREE.BackSide,
+  blending:THREE.NormalBlending,
+  toneMapped:false
+ })
+);
+volumetricFog.position.set(0,12,0);
+volumetricFog.scale.set(390,58,390);
+volumetricFog.renderOrder=20;
+scene.add(volumetricFog);
 pmremGenerator.dispose();
 
 // Screen-space ambient occlusion adds contact shading in corners, under the car,
@@ -701,6 +768,7 @@ document.querySelector('#quality').addEventListener('click',()=>{
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+ volumetricFog.material.uniforms.uTime.value=t;
  const forward=held.has('w')||held.has('ArrowUp');
  const reverse=held.has('s')||held.has('ArrowDown');
  const left=held.has('a')||held.has('ArrowLeft');
@@ -763,6 +831,7 @@ function animate(){
   camera.lookAt(car.position.x,car.position.y+1.05,car.position.z);camera.fov=48;
  }
  camera.updateProjectionMatrix();
+ volumetricFog.worldToLocal(volumetricFog.material.uniforms.uCameraLocal.value.copy(camera.position));
  roadReflection.position.set(car.position.x, 0.105, car.position.z);
  roadReflection.rotation.z = 0;
  roadReflection.rotation.y = car.rotation.y;
