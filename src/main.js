@@ -2,6 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
+import { AfterimagePass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/AfterimagePass.js';
 import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js';
 
@@ -110,6 +111,10 @@ ssaoPass.kernelRadius = 7;
 ssaoPass.minDistance = 0.001;
 ssaoPass.maxDistance = 0.12;
 composer.addPass(ssaoPass);
+// Temporal motion blur: subtle frame persistence that scales with vehicle speed.
+const motionBlurPass = new AfterimagePass();
+motionBlurPass.uniforms['damp'].value = 0.82;
+composer.addPass(motionBlurPass);
 
 scene.add(new THREE.HemisphereLight(0xdceeff, 0x52604b, 2.0));
 const sun = new THREE.DirectionalLight(0xfff0d7, 3.1);
@@ -831,6 +836,8 @@ function animate(){
   camera.lookAt(car.position.x,car.position.y+1.05,car.position.z);camera.fov=48;
  }
  camera.updateProjectionMatrix();
+ // Increase temporal blur smoothly with speed while keeping low-speed ghosting restrained.
+ motionBlurPass.uniforms['damp'].value = THREE.MathUtils.lerp(0.78, 0.92, THREE.MathUtils.clamp(Math.abs(velocity)/42,0,1));
  volumetricFog.worldToLocal(volumetricFog.material.uniforms.uCameraLocal.value.copy(camera.position));
  roadReflection.position.set(car.position.x, 0.105, car.position.z);
  roadReflection.rotation.z = 0;
