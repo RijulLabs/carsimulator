@@ -113,10 +113,14 @@ try {
   }
 
   // Verify the High Graphics button enables and then disables the advanced passes.
-  await page.locator('#quality').click();
-  const highGraphicsOn = await page.evaluate(() => window.__CITY_DRIVE_DEBUG__?.().graphics ?? null);
-  await page.locator('#quality').click();
-  const highGraphicsOff = await page.evaluate(() => window.__CITY_DRIVE_DEBUG__?.().graphics ?? null);
+  const { highGraphicsOn, highGraphicsOff } = await page.evaluate(() => {
+    const button = document.querySelector('#quality');
+    button.click();
+    const on = window.__CITY_DRIVE_DEBUG__?.().graphics ?? null;
+    button.click();
+    const off = window.__CITY_DRIVE_DEBUG__?.().graphics ?? null;
+    return { highGraphicsOn:on, highGraphicsOff:off };
+  });
   if (!highGraphicsOn?.highQuality || !highGraphicsOn.ssao || !highGraphicsOn.motionBlur ||
       !highGraphicsOn.bloom || !highGraphicsOn.reflection || !highGraphicsOn.volumetricFog ||
       highGraphicsOff?.highQuality || highGraphicsOff.ssao || highGraphicsOff.motionBlur ||
