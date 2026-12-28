@@ -998,6 +998,9 @@ function addProceduralNoise(material){
  const strength=THREE.MathUtils.clamp(.012+roughness*.045-metalness*.018,.008,.065);
  material.onBeforeCompile=shader=>{
   shader.uniforms.uSurfaceNoiseStrength={value:strength};
+  shader.uniforms.uSurfaceNoiseEnabled={value:highQuality?1.0:0.0};
+  material.userData.surfaceNoiseUniforms??=[];
+  material.userData.surfaceNoiseUniforms.push(shader.uniforms.uSurfaceNoiseEnabled);
   shader.vertexShader=shader.vertexShader.replace(
    '#include <common>',
    '#include <common>\nvarying vec3 vSurfaceNoisePosition;'
@@ -1011,6 +1014,7 @@ function addProceduralNoise(material){
    `#include <common>
 varying vec3 vSurfaceNoisePosition;
 uniform float uSurfaceNoiseStrength;
+uniform float uSurfaceNoiseEnabled;
 float surfaceHash(vec3 p){
  p=fract(p*.3183099+vec3(.1,.2,.3));
  p*=17.0;
@@ -1029,34 +1033,40 @@ float surfaceNoise(vec3 p){
   shader.fragmentShader=shader.fragmentShader.replace(
    '#include <roughnessmap_fragment>',
    `#include <roughnessmap_fragment>
-float roughnessBroad=surfaceNoise(vSurfaceNoisePosition*1.7);
-float roughnessGrain=surfaceNoise(vSurfaceNoisePosition*13.5);
-float roughnessVariation=(roughnessBroad-.5)*.16+(roughnessGrain-.5)*.09;
-roughnessFactor=clamp(roughnessFactor+roughnessVariation,0.045,1.0);`
+if(uSurfaceNoiseEnabled>0.5){
+ float roughnessBroad=surfaceNoise(vSurfaceNoisePosition*1.7);
+ float roughnessGrain=surfaceNoise(vSurfaceNoisePosition*13.5);
+ float roughnessVariation=(roughnessBroad-.5)*.16+(roughnessGrain-.5)*.09;
+ roughnessFactor=clamp(roughnessFactor+roughnessVariation,0.045,1.0);
+}`
   );
   shader.fragmentShader=shader.fragmentShader.replace(
    '#include <color_fragment>',
    `#include <color_fragment>
-float surfaceGrain=surfaceNoise(vSurfaceNoisePosition*2.35);
-float surfaceFine=surfaceNoise(vSurfaceNoisePosition*11.0);
-float surfaceVariation=(surfaceGrain-.5)*1.35+(surfaceFine-.5)*.32;
-diffuseColor.rgb*=1.0+surfaceVariation*uSurfaceNoiseStrength;`
+if(uSurfaceNoiseEnabled>0.5){
+ float surfaceGrain=surfaceNoise(vSurfaceNoisePosition*2.35);
+ float surfaceFine=surfaceNoise(vSurfaceNoisePosition*11.0);
+ float surfaceVariation=(surfaceGrain-.5)*1.35+(surfaceFine-.5)*.32;
+ diffuseColor.rgb*=1.0+surfaceVariation*uSurfaceNoiseStrength;
+}`
   );
   // Derivative-based procedural bump mapping: creates fine normal detail without image files.
   shader.fragmentShader=shader.fragmentShader.replace(
    '#include <normal_fragment_maps>',
    `#include <normal_fragment_maps>
-float proceduralHeight=surfaceNoise(vSurfaceNoisePosition*5.2)*.72
-                    +surfaceNoise(vSurfaceNoisePosition*22.0)*.28;
-vec3 noiseViewDx=dFdx(-vViewPosition);
-vec3 noiseViewDy=dFdy(-vViewPosition);
-vec3 noiseR1=cross(noiseViewDy,normal);
-vec3 noiseR2=cross(normal,noiseViewDx);
-float noiseDet=dot(noiseViewDx,noiseR1);
-float noiseSafeDet=max(abs(noiseDet),1e-5);
-vec3 noiseGradient=(sign(noiseDet)/noiseSafeDet)*
-                   (dFdx(proceduralHeight)*noiseR1+dFdy(proceduralHeight)*noiseR2);
-normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);`
+if(uSurfaceNoiseEnabled>0.5){
+ float proceduralHeight=surfaceNoise(vSurfaceNoisePosition*5.2)*.72
+                     +surfaceNoise(vSurfaceNoisePosition*22.0)*.28;
+ vec3 noiseViewDx=dFdx(-vViewPosition);
+ vec3 noiseViewDy=dFdy(-vViewPosition);
+ vec3 noiseR1=cross(noiseViewDy,normal);
+ vec3 noiseR2=cross(normal,noiseViewDx);
+ float noiseDet=dot(noiseViewDx,noiseR1);
+ float noiseSafeDet=max(abs(noiseDet),1e-5);
+ vec3 noiseGradient=(sign(noiseDet)/noiseSafeDet)*
+                    (dFdx(proceduralHeight)*noiseR1+dFdy(proceduralHeight)*noiseR2);
+ normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);
+}`
   );
  };
  material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-roughness-v4-'+strength.toFixed(4);
@@ -1066,6 +1076,12 @@ normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);`
 buildStaticSceneBoxBatches();
 
 const noisyMaterials=new Set();
+function setProceduralNoiseEnabled(enabled){
+ noisyMaterials.forEach(material=>{
+  const uniforms=material.userData.surfaceNoiseUniforms||[];
+  uniforms.forEach(uniform=>{uniform.value=enabled?1.0:0.0;});
+ });
+}
 scene.traverse(object=>{
  if(!object.isMesh) return;
  const list=Array.isArray(object.material)?object.material:[object.material];
@@ -1079,6 +1095,7 @@ scene.traverse(object=>{
 const clock=new THREE.Clock();
 document.querySelector('#quality').addEventListener('click',()=>{
  highQuality=!highQuality;
+ setProceduralNoiseEnabled(highQuality);
  renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?1.6:1.0));
  renderer.shadowMap.enabled=true;
  sun.shadow.mapSize.set(highQuality?2048:1024,highQuality?2048:1024);
