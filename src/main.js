@@ -573,6 +573,15 @@ float surfaceNoise(vec3 p){
                 mix(surfaceHash(i+vec3(0,1,1)),surfaceHash(i+vec3(1,1,1)),f.x),f.y),f.z);
 }`
   );
+  // Multi-scale procedural roughness: varies the highlight response across each surface.
+  shader.fragmentShader=shader.fragmentShader.replace(
+   '#include <roughnessmap_fragment>',
+   `#include <roughnessmap_fragment>
+float roughnessBroad=surfaceNoise(vSurfaceNoisePosition*1.7);
+float roughnessGrain=surfaceNoise(vSurfaceNoisePosition*13.5);
+float roughnessVariation=(roughnessBroad-.5)*.16+(roughnessGrain-.5)*.09;
+roughnessFactor=clamp(roughnessFactor+roughnessVariation,0.045,1.0);`
+  );
   shader.fragmentShader=shader.fragmentShader.replace(
    '#include <color_fragment>',
    `#include <color_fragment>
@@ -598,7 +607,7 @@ vec3 noiseGradient=(sign(noiseDet)/noiseSafeDet)*
 normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);`
   );
  };
- material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-v2-'+strength.toFixed(4);
+ material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-roughness-v3-'+strength.toFixed(4);
  material.needsUpdate=true;
 }
 const noisyMaterials=new Set();
