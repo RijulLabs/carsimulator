@@ -29,6 +29,8 @@ sun.shadow.camera.top = 190; sun.shadow.camera.bottom = -190;
 sun.shadow.bias = -0.00018;
 scene.add(sun);
 
+const black = new THREE.MeshStandardMaterial({color:0x171c20,roughness:.72});
+const glass = new THREE.MeshStandardMaterial({color:0x243e4b,metalness:.35,roughness:.2});
 const mats = {
  grass:new THREE.MeshStandardMaterial({color:0x66865a,roughness:1}),
  road:new THREE.MeshStandardMaterial({color:0x292f35,roughness:0.96}),
