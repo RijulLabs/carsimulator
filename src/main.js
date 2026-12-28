@@ -1081,7 +1081,8 @@ function animate(){
   const look=carModel.localToWorld(lookPoint.clone());
   camera.position.copy(eye);camera.lookAt(look);camera.fov=72;
  }else{
-  const yaw=car.rotation.y+orbitYaw;
+  const visualYaw=car.rotation.y+carModel.rotation.y;
+  const yaw=visualYaw+orbitYaw;
   const horizontal=Math.cos(orbitPitch)*orbitRadius;
   const orbitOffset=new THREE.Vector3(Math.sin(yaw)*horizontal,Math.sin(orbitPitch)*orbitRadius+1.2,Math.cos(yaw)*horizontal);
   const desired=car.position.clone().add(orbitOffset);
@@ -1094,7 +1095,7 @@ function animate(){
  volumetricFog.worldToLocal(volumetricFog.material.uniforms.uCameraLocal.value.copy(camera.position));
  roadReflection.position.set(car.position.x, 0.105, car.position.z);
  roadReflection.rotation.z = 0;
- roadReflection.rotation.y = car.rotation.y;
+ roadReflection.rotation.y = car.rotation.y+carModel.rotation.y;
  composer.render();
 }
 animate();
