@@ -124,7 +124,6 @@ composer.addPass(emissiveBloomPass);
 ssaoPass.enabled=false;
 motionBlurPass.enabled=false;
 emissiveBloomPass.enabled=false;
-roadReflection.visible=false;
 volumetricFog.visible=false;
 
 scene.add(new THREE.HemisphereLight(0xdceeff, 0x52604b, 2.0));
@@ -796,6 +795,7 @@ const roadReflection = new Reflector(new THREE.PlaneGeometry(9,14), {
 roadReflection.rotation.x = -Math.PI / 2;
 roadReflection.position.set(car.position.x, 0.105, car.position.z);
 roadReflection.renderOrder = 1;
+roadReflection.visible=false;
 scene.add(roadReflection);
 
 // Camera anchors: driver eye point and a chase camera point.
