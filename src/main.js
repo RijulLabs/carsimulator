@@ -440,6 +440,9 @@ for(let i=0;i<18;i++){
 
 // Premium sports sedan: exterior bodywork and a complete visible cockpit.
 const car=new THREE.Group();scene.add(car);car.position.set(0,.03,0);
+// Cannon's forward axis is local +Z. Keep the rendered car facing its original
+// local -Z direction by counter-rotating the visual model under the physics root.
+const carModel=new THREE.Group();carModel.rotation.y=Math.PI;car.add(carModel);
 // The player vehicle is a real dynamic rigid body. Its collider includes the
 // lower wheel envelope so it stays grounded while retaining a stable chassis.
 const carBody=new CANNON.Body({mass:1450,material:vehiclePhysicsMaterial,linearDamping:.035,angularDamping:.48});
@@ -454,10 +457,11 @@ const playerVehicle=new CANNON.RaycastVehicle({
  indexUpAxis:1
 });
 const wheelConnections=[
- new CANNON.Vec3(-1.05,-.18,-1.55),
- new CANNON.Vec3(1.05,-.18,-1.55),
+ // Cannon's +Z end is the car's nose after the chassis is rotated 180 degrees.
  new CANNON.Vec3(-1.05,-.18,1.55),
- new CANNON.Vec3(1.05,-.18,1.55)
+ new CANNON.Vec3(1.05,-.18,1.55),
+ new CANNON.Vec3(-1.05,-.18,-1.55),
+ new CANNON.Vec3(1.05,-.18,-1.55)
 ];
 const wheelOptions={
  radius:.49,
@@ -494,56 +498,56 @@ const dashMat=new THREE.MeshStandardMaterial({color:0x20282d,roughness:.55});
 const screenMat=new THREE.MeshStandardMaterial({color:0x061522,emissive:0x07324b,emissiveIntensity:.8,metalness:.2,roughness:.2});
 const headLampMat=new THREE.MeshStandardMaterial({color:0xeaf5ff,emissive:0xc8e8ff,emissiveIntensity:1.5});
 const tailLampMat=new THREE.MeshStandardMaterial({color:0x9e1010,emissive:0xe21b12,emissiveIntensity:1.4});
-box(car,0,1.03,0,2.42,.72,4.75,paint,true);
-box(car,0,1.37,-1.65,2.28,.24,1.1,paint,true);
-box(car,0,1.37,1.72,2.28,.24,1.15,paint,true);
-box(car,0,1.73,-.35,1.92,.88,2.65,paint,true);
-box(car,0,1.77,-.42,1.88,.68,2.55,windowGlass);
-box(car,0,2.16,-.38,1.9,.1,2.62,paint,true);
+box(carModel,0,1.03,0,2.42,.72,4.75,paint,true);
+box(carModel,0,1.37,-1.65,2.28,.24,1.1,paint,true);
+box(carModel,0,1.37,1.72,2.28,.24,1.15,paint,true);
+box(carModel,0,1.73,-.35,1.92,.88,2.65,paint,true);
+box(carModel,0,1.77,-.42,1.88,.68,2.55,windowGlass);
+box(carModel,0,2.16,-.38,1.9,.1,2.62,paint,true);
 // Front/rear bumpers, grille, badge, diffuser and detailed light bars.
-box(car,0,.78,-2.39,2.32,.28,.18,trim);
-box(car,0,.99,-2.49,1.18,.3,.08,trim);
-for(let x=-.48;x<=.48;x+=.16)box(car,x,.99,-2.54,.045,.22,.025,chrome);
-box(car,0,1.1,-2.59,.16,.16,.06,chrome);
-box(car,0,.78,2.4,2.3,.28,.18,trim);
+box(carModel,0,.78,-2.39,2.32,.28,.18,trim);
+box(carModel,0,.99,-2.49,1.18,.3,.08,trim);
+for(let x=-.48;x<=.48;x+=.16)box(carModel,x,.99,-2.54,.045,.22,.025,chrome);
+box(carModel,0,1.1,-2.59,.16,.16,.06,chrome);
+box(carModel,0,.78,2.4,2.3,.28,.18,trim);
 for(const x of [-.91,.91]){
- box(car,x,1.18,-2.42,.48,.2,.12,headLampMat);
- box(car,x,1.18,2.42,.48,.2,.12,tailLampMat);
- box(car,x,1.55,-.8,.09,.9,.1,trim);
+ box(carModel,x,1.18,-2.42,.48,.2,.12,headLampMat);
+ box(carModel,x,1.18,2.42,.48,.2,.12,tailLampMat);
+ box(carModel,x,1.55,-.8,.09,.9,.1,trim);
  // Side mirrors and door handles.
- const mirror=box(car,x*1.16,1.85,-1.18,.3,.2,.42,paint,true);
- box(car,x*1.16,1.85,-.96,.25,.12,.04,chrome);
- box(car,x*1.01,1.27,.1,.045,.08,.5,chrome);
+ const mirror=box(carModel,x*1.16,1.85,-1.18,.3,.2,.42,paint,true);
+ box(carModel,x*1.16,1.85,-.96,.25,.12,.04,chrome);
+ box(carModel,x*1.01,1.27,.1,.045,.08,.5,chrome);
 }
 // Lamborghini-inspired aero package: low splitter, sharp side skirts, vents and rear wing.
 const aero=new THREE.MeshStandardMaterial({color:0x090d10,metalness:.72,roughness:.26});
 const carbon=new THREE.MeshStandardMaterial({color:0x171c20,metalness:.48,roughness:.34});
-box(car,0,.62,-2.48,2.48,.12,.42,aero,true);
-box(car,0,.58,2.48,2.42,.16,.38,aero,true);
+box(carModel,0,.62,-2.48,2.48,.12,.42,aero,true);
+box(carModel,0,.58,2.48,2.42,.16,.38,aero,true);
 for(const x of [-1,1]){
- box(car,x*1.16,.72,0,.16,.18,3.65,aero,true);
- box(car,x*1.02,1.22,-1.65,.38,.12,.72,paint,true);
- box(car,x*1.13,1.22,-1.12,.12,.12,.55,carbon,true);
- box(car,x*1.205,1.12,.72,.045,.34,.82,aero,true);
- box(car,x*1.23,1.13,.72,.035,.16,.52,trim);
- for(let j=0;j<3;j++)box(car,x*.55,1.405,-1.92+j*.12,.3,.025,.035,aero);
+ box(carModel,x*1.16,.72,0,.16,.18,3.65,aero,true);
+ box(carModel,x*1.02,1.22,-1.65,.38,.12,.72,paint,true);
+ box(carModel,x*1.13,1.22,-1.12,.12,.12,.55,carbon,true);
+ box(carModel,x*1.205,1.12,.72,.045,.34,.82,aero,true);
+ box(carModel,x*1.23,1.13,.72,.035,.16,.52,trim);
+ for(let j=0;j<3;j++)box(carModel,x*.55,1.405,-1.92+j*.12,.3,.025,.035,aero);
 }
 for(const x of [-.72,.72]){
- const crease=box(car,x,1.405,-1.98,.035,.035,.72,chrome);
+ const crease=box(carModel,x,1.405,-1.98,.035,.035,.72,chrome);
  crease.rotation.y=x<0?-.14:.14;
- box(car,x,1.03,-2.53,.55,.09,.12,headLampMat);
+ box(carModel,x,1.03,-2.53,.55,.09,.12,headLampMat);
 }
-box(car,0,.68,2.53,1.7,.18,.22,carbon,true);
-for(let x=-.65;x<=.65;x+=.32)box(car,x,.58,2.66,.045,.25,.34,chrome);
+box(carModel,0,.68,2.53,1.7,.18,.22,carbon,true);
+for(let x=-.65;x<=.65;x+=.32)box(carModel,x,.58,2.66,.045,.25,.34,chrome);
 for(const x of [-.72,.72]){
- box(car,x,1.58,2.05,.09,.42,.12,aero,true);
- box(car,x,1.82,2.12,.16,.08,.22,chrome);
+ box(carModel,x,1.58,2.05,.09,.42,.12,aero,true);
+ box(carModel,x,1.82,2.12,.16,.08,.22,chrome);
 }
-box(car,0,1.79,2.12,2.12,.12,.42,aero,true);
-box(car,0,1.86,2.12,2.08,.045,.35,paint,true);
+box(carModel,0,1.79,2.12,2.12,.12,.42,aero,true);
+box(carModel,0,1.86,2.12,2.08,.045,.35,paint,true);
 for(const x of [-1,1]){
- box(car,x*1.2,.67,.25,.08,.08,2.25,carbon);
- box(car,x*1.19,1.01,-.3,.045,.12,.65,chrome);
+ box(carModel,x*1.2,.67,.25,.08,.08,2.25,carbon);
+ box(carModel,x*1.19,1.01,-.3,.045,.12,.65,chrome);
 }
 // High-poly wheel assemblies: dense tire/rim topology, brake hardware and sculpted arches.
 const wheelGroups=[];
@@ -551,10 +555,10 @@ const brakeDiscMat=new THREE.MeshStandardMaterial({color:0x899196,metalness:.88,
 const brakeCaliperMat=new THREE.MeshStandardMaterial({color:0xb3261e,metalness:.55,roughness:.3});
 const wheelArchMat=new THREE.MeshStandardMaterial({color:0x0b1013,metalness:.48,roughness:.3});
 // Order matches the raycast vehicle: front-left, front-right, rear-left, rear-right.
-for(const z of [-1.55,1.55])for(const x of [-1.05,1.05]){
+for(const z of [-1.55,1.55])for(const x of [1.05,-1.05]){
  const wheelGroup=new THREE.Group();
  wheelGroup.position.set(x,.55,z);
- car.add(wheelGroup);
+ carModel.add(wheelGroup);
  wheelGroups.push(wheelGroup);
 
  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.3,64,2),rubber);
@@ -587,11 +591,11 @@ for(const z of [-1.55,1.55])for(const x of [-1.05,1.05]){
  }
  const archCurve=new THREE.CatmullRomCurve3(archPoints);
  const arch=new THREE.Mesh(new THREE.TubeGeometry(archCurve,64,.035,10,false),wheelArchMat);
- arch.castShadow=true;car.add(arch);
+ arch.castShadow=true;carModel.add(arch);
 }
 
 // Cockpit shell: seats, headrests, center console, dashboard and windshield frame.
-const cabin=new THREE.Group();car.add(cabin);
+const cabin=new THREE.Group();carModel.add(cabin);
 box(cabin,0,1.43,-.55,1.78,.12,2.35,leather);
 for(const x of [-.52,.52]){
  const seat=box(cabin,x,1.43,-.15,.68,.2,.78,leather);
@@ -642,12 +646,12 @@ for(const x of [-.91,.91]){
  box(cabin,x*1.01,1.61,-.25,.12,.045,.3,chrome);
 }
 // Front/rear glass, pillars, roof rails and mirrors create a complete cabin silhouette.
-box(car,0,1.78,-1.73,1.68,.63,.055,windowGlass);
-box(car,0,1.78,1.03,1.65,.62,.05,windowGlass);
+box(carModel,0,1.78,-1.73,1.68,.63,.055,windowGlass);
+box(carModel,0,1.78,1.03,1.65,.62,.05,windowGlass);
 for(const x of [-.91,.91]){
- box(car,x,1.83,-1.68,.1,.85,.12,paint);
- box(car,x,1.83,1.0,.1,.85,.12,paint);
- box(car,x,2.12,-.35,.1,.16,2.55,paint);
+ box(carModel,x,1.83,-1.68,.1,.85,.12,paint);
+ box(carModel,x,1.83,1.0,.1,.85,.12,paint);
+ box(carModel,x,2.12,-.35,.1,.16,2.55,paint);
 }
 // High-detail cabin finish: layered dashboard, vents, trim, controls and glazing.
 const softTouch=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.88});
@@ -698,7 +702,7 @@ for(const x of [-.91,.91]){
 }
 // Side glazing, roof lining, sun visors and rear-view mirror.
 for(const x of [-.94,.94]){
-  const sideWindow=box(car,x,1.91,-.28,.025,.57,1.55,windowGlass);
+  const sideWindow=box(carModel,x,1.91,-.28,.025,.57,1.55,windowGlass);
   sideWindow.material=windowGlass;
   box(cabin,x*.78,2.12,-1.27,.28,.07,.34,leather);
 }
@@ -715,15 +719,15 @@ for(const x of [-.52,.52]){
 }
 // Realistic mirror housings with reflective-looking blue glass.
 for(const x of [-1.28,1.28]){
-  const mirrorArm=box(car,x*.86,1.72,-1.05,.24,.055,.12,trim);
-  const mirrorCase=box(car,x,1.83,-1.06,.34,.2,.43,paint,true);
-  box(car,x,1.84,-.835,.27,.13,.025,glass);
+  const mirrorArm=box(carModel,x*.86,1.72,-1.05,.24,.055,.12,trim);
+  const mirrorCase=box(carModel,x,1.83,-1.06,.34,.2,.43,paint,true);
+  box(carModel,x,1.84,-.835,.27,.13,.025,glass);
 }
 // Windscreen wipers and washer nozzles at the cowl.
 for(const x of [-.48,.48]){
-  const wiper=box(car,x,1.49,-1.79,.025,.025,.62,trim);
+  const wiper=box(carModel,x,1.49,-1.79,.025,.025,.62,trim);
   wiper.rotation.y=x<0?-.16:.16;
-  box(car,x,1.51,-2.05,.045,.025,.08,chrome);
+  box(carModel,x,1.51,-2.05,.045,.025,.08,chrome);
 }
 // Footwell carpet, dead pedal and textured pedal faces.
 box(cabin,0,.91,-.91,1.25,.08,.5,new THREE.MeshStandardMaterial({color:0x111518,roughness:1}));
@@ -801,7 +805,8 @@ controls.querySelectorAll('button[data-key]').forEach(btn=>{
 let steerAngle=0,highQuality=false;
 function resetPlayerCar(){
  carBody.position.set(0,1.06,0);carBody.velocity.setZero();carBody.angularVelocity.setZero();
- carBody.force.setZero();carBody.torque.setZero();carBody.quaternion.set(0,0,0,1);
+ carBody.force.setZero();carBody.torque.setZero();
+ carBody.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),Math.PI);
  carBody.aabbNeedsUpdate=true;carBody.wakeUp();steerAngle=0;
  for(let i=0;i<4;i++){
   playerVehicle.applyEngineForce(0,i);
@@ -946,7 +951,7 @@ function animate(){
  const left=held.has('a')||held.has('ArrowLeft');
  const right=held.has('d')||held.has('ArrowRight');
  // Rear-wheel drive, four-wheel braking and speed-sensitive front-wheel steering.
- const forwardAxis=carBody.quaternion.vmult(new CANNON.Vec3(0,0,-1));
+ const forwardAxis=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
  const currentForwardSpeed=carBody.velocity.dot(forwardAxis);
  const steering=(left?1:0)-(right?1:0);
  const steeringLimit=.48*THREE.MathUtils.clamp(1-Math.abs(currentForwardSpeed)/58,.38,1);
@@ -993,7 +998,7 @@ function animate(){
  // Fixed-step rigid-body simulation resolves the car, traffic and city collisions.
  physicsWorld.step(1/60,dt,4);
  if(carBody.position.y<-5)resetPlayerCar();
- const playerForward=carBody.quaternion.vmult(new CANNON.Vec3(0,0,-1));
+ const playerForward=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
  let velocity=carBody.velocity.dot(playerForward);
  if(velocity>42)carBody.velocity.vsub(playerForward.scale(velocity-42),carBody.velocity);
  if(velocity<-9)carBody.velocity.vsub(playerForward.scale(velocity+9),carBody.velocity);
@@ -1002,12 +1007,13 @@ function animate(){
  car.position.set(carBody.position.x-visualOriginOffset.x,carBody.position.y-visualOriginOffset.y,carBody.position.z-visualOriginOffset.z);
  car.quaternion.set(carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w);
  car.updateMatrixWorld(true);
- const chassisInverse=car.quaternion.clone().invert();
+ const visualWorldQuaternion=carModel.getWorldQuaternion(new THREE.Quaternion());
+ const chassisInverse=visualWorldQuaternion.clone().invert();
  for(let i=0;i<4;i++){
   playerVehicle.updateWheelTransform(i);
   const wheelTransform=playerVehicle.wheelInfos[i].worldTransform;
   const wheelWorldPosition=new THREE.Vector3(wheelTransform.position.x,wheelTransform.position.y,wheelTransform.position.z);
-  wheelGroups[i].position.copy(car.worldToLocal(wheelWorldPosition));
+  wheelGroups[i].position.copy(carModel.worldToLocal(wheelWorldPosition));
   const wheelWorldQuaternion=new THREE.Quaternion(
    wheelTransform.quaternion.x,wheelTransform.quaternion.y,
    wheelTransform.quaternion.z,wheelTransform.quaternion.w
@@ -1043,8 +1049,8 @@ function animate(){
   plane.rotation.y=Math.PI/2+p*Math.PI*2;
  }
  if(cameraMode==='first'){
-  const eye=car.localToWorld(eyePoint.clone());
-  const look=car.localToWorld(lookPoint.clone());
+  const eye=carModel.localToWorld(eyePoint.clone());
+  const look=carModel.localToWorld(lookPoint.clone());
   camera.position.copy(eye);camera.lookAt(look);camera.fov=72;
  }else{
   const yaw=car.rotation.y+orbitYaw;
