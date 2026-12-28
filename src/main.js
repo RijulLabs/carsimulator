@@ -342,7 +342,11 @@ const controls = document.createElement('div');
 controls.className='drive-ui';
 controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <span>COCKPIT EDITION</span><button id="quality" class="quality">HIGH GRAPHICS: OFF</button></div><div class="drive-status"><span id="gear">P</span><span id="lights">LIGHTS OFF</span><div class="speed-box"><b id="speed">0</b><small>KM/H</small></div></div></div><div class="drive-bottom"><div class="control-cluster"><button data-key="ArrowLeft" class="round">◀</button><button data-key="ArrowRight" class="round">▶</button><button id="cameraMode" class="utility">THIRD PERSON</button></div><div class="control-cluster"><button data-key="ArrowDown" class="brake">BRAKE</button><button data-key="ArrowUp" class="accelerate">THROTTLE</button><button id="handbrake" class="utility">HANDBRAKE</button></div></div><div class="drive-help">WASD / ARROWS · C CAMERA · L HEADLIGHTS · SPACE HANDBRAKE</div><div class="cockpit-actions"><button id="lightsBtn">LIGHTS</button><button id="hornBtn">HORN</button></div>';
 document.body.appendChild(controls);
-const speedReadout=document.querySelector('#speed');\nconst gearReadout=document.querySelector('#gear');\nlet cameraMode='first',headlightsOn=false,handbrakeOn=false;\nconst headlights=[];\nfor(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);car.add(lamp);car.add(lamp.target);headlights.push(lamp);}
+const speedReadout=document.querySelector('#speed');
+const gearReadout=document.querySelector('#gear');
+let cameraMode='first',headlightsOn=false,handbrakeOn=false;
+const headlights=[];
+for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);car.add(lamp);car.add(lamp.target);headlights.push(lamp);}
 const held=new Set();
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='l')toggleLights();if(e.key===' ')handbrakeOn=true;held.add(e.key.toLowerCase());held.add(e.key);});
 addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());held.delete(e.key);if(e.key===' ')handbrakeOn=false;});
@@ -401,7 +405,11 @@ function animate(){
  car.position.x=THREE.MathUtils.clamp(car.position.x,-295,295);
  car.position.z=THREE.MathUtils.clamp(car.position.z,-295,295);
  car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-steerAngle*.11*steerStrength,4,dt);
- speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);\n gearReadout.textContent=Math.abs(velocity)<.2?'P':velocity>0?'D':'R';\n steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);\n brakePedal.position.y=reverse?.04:.12;gasPedal.position.y=forward?.04:.12;\n wheelSpin.forEach(w=>w.rotation.x+=velocity*dt*2.1);
+ speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);
+ gearReadout.textContent=Math.abs(velocity)<.2?'P':velocity>0?'D':'R';
+ steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);
+ brakePedal.position.y=reverse?.04:.12;gasPedal.position.y=forward?.04:.12;
+ wheelSpin.forEach(w=>w.rotation.x+=velocity*dt*2.1);
  // Traffic vehicles circulate on marked city roads.
  traffic.forEach((v,i)=>{
   v.z+=v.speed*dt;
