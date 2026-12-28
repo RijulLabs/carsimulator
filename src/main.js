@@ -1195,6 +1195,8 @@ function runCollisionProbes(){
    collisionEvent:hitTraffic,
    playerEndZ:carBody.position.z,
    trafficEndZ:target.position.z,
+   trafficVelocity:[target.velocity.x,target.velocity.y,target.velocity.z],
+   trafficImpulse:target.velocity.length()>.05,
    trafficMoved:Math.abs(target.position.z-100)>.05
   };
  }finally{
