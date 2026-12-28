@@ -80,6 +80,10 @@ try {
     throw new Error(`Canvas did not initialise at the expected size: ${JSON.stringify(initial)}`);
   }
   if (!initial.webgl) throw new Error('WebGL context was not created');
+  const trafficStats = initial.debug?.batching;
+  if (trafficStats?.trafficVehicles !== 12 || trafficStats?.trafficVisualBatches !== 9) {
+    throw new Error(`AI traffic instancing setup failed: ${JSON.stringify(trafficStats)}`);
+  }
 
   await page.keyboard.down('w');
   await page.waitForTimeout(2500);
@@ -152,6 +156,7 @@ try {
 
   console.log(JSON.stringify({
     initial,
+    trafficStats,
     frameSample,
     measuredFps,
     driven,
