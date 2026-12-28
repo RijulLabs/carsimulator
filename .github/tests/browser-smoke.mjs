@@ -35,9 +35,26 @@ try {
   });
   if (!response?.ok()) throw new Error(`Page returned HTTP ${response?.status()}`);
 
-  await page.waitForSelector('#world canvas', { timeout: 90000 });
-  await page.waitForSelector('#speed', { timeout: 90000 });
-  await page.waitForTimeout(8000);
+  // Give module imports and WebGL a bounded startup window. On failure, print
+  // captured browser diagnostics before exiting so the actual cause is visible.
+  await page.waitForTimeout(15000);
+  const hasCanvas = await page.locator('#world canvas').count();
+  const hasSpeed = await page.locator('#speed').count();
+  if (!hasCanvas || !hasSpeed) {
+    fs.mkdirSync('artifacts', { recursive: true });
+    await page.screenshot({ path: 'artifacts/city-drive-startup-failure.png', fullPage: true });
+    console.log(JSON.stringify({
+      startupFailed: true,
+      hasCanvas,
+      hasSpeed,
+      pageErrors,
+      consoleErrors,
+      failedScripts,
+      worldHtml: await page.locator('#world').innerHTML().catch(() => null),
+    }, null, 2));
+    throw new Error('Game did not create its canvas and speed UI within 15 seconds');
+  }
+  await page.waitForTimeout(3000);
 
   const initial = await page.evaluate(() => {
     const canvas = document.querySelector('#world canvas');
@@ -103,8 +120,8 @@ try {
     failedScripts,
   }, null, 2));
 
-  if (pageErrors.length || failedScripts.length) {
-    throw new Error('Browser reported page errors or failed script imports');
+  if (pageErrors.length || failedScripts.length || consoleErrors.length) {
+    throw new Error('Browser reported JavaScript errors, console errors or failed script imports');
   }
 } finally {
   await browser.close();
