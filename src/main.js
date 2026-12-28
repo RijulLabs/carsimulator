@@ -503,7 +503,7 @@ const wheelOptions={
  rollInfluence:.06,
  axleLocal:new CANNON.Vec3(1,0,0),
  maxSuspensionTravel:.22,
- customSlidingRotationalSpeed:-30,
+ customSlidingRotationalSpeed:30,
  useCustomSlidingRotationalSpeed:true
 };
 wheelConnections.forEach(connection=>playerVehicle.addWheel({
@@ -992,15 +992,15 @@ function animate(){
   playerVehicle.wheelInfos[i].frictionSlip=(handbrakeOn&&i>=2)?1.0:3.6;
  }
  if(forward&&currentForwardSpeed<42){
-  playerVehicle.applyEngineForce(6200,2);
-  playerVehicle.applyEngineForce(6200,3);
+  playerVehicle.applyEngineForce(-6200,2);
+  playerVehicle.applyEngineForce(-6200,3);
  }
  if(reverse){
   if(currentForwardSpeed>1.2){
    for(let i=0;i<4;i++)playerVehicle.setBrake(5200,i);
   }else if(currentForwardSpeed>-9){
-   playerVehicle.applyEngineForce(-3600,2);
-   playerVehicle.applyEngineForce(-3600,3);
+   playerVehicle.applyEngineForce(3600,2);
+   playerVehicle.applyEngineForce(3600,3);
   }
  }
  if(handbrakeOn){
