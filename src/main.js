@@ -578,8 +578,10 @@ trafficGlassBatch.name='Instanced AI traffic windows';
 trafficWheelBatch.name='Instanced AI traffic wheels';
 trafficGlassBatch.castShadow=false;
 trafficGlassBatch.receiveShadow=true;
+trafficGlassBatch.frustumCulled=false;
 trafficWheelBatch.castShadow=true;
 trafficWheelBatch.receiveShadow=true;
+trafficWheelBatch.frustumCulled=false;
 const trafficVisualDummy=new THREE.Object3D();
 traffic.forEach((vehicle,vehicleIndex)=>{
  const colorKey=String(vehicle.color);
@@ -589,6 +591,7 @@ traffic.forEach((vehicle,vehicleIndex)=>{
   mesh.name='Instanced AI traffic body '+colorKey;
   mesh.castShadow=true;
   mesh.receiveShadow=true;
+  mesh.frustumCulled=false;
   scene.add(mesh);
   trafficBodyBatches.set(colorKey,{mesh,nextIndex:0});
  }
@@ -606,13 +609,13 @@ const trafficBodyBatchCount=trafficBodyBatches.size+2;
 
 function updateTrafficVisuals(){
  const up=new THREE.Vector3();
- const bodyOffset=new THREE.Vector3(0,.85,0);
- const glassOffset=new THREE.Vector3(0,1.45,-.15);
+ const bodyOffset=new THREE.Vector3(0,0,0);
+ const glassOffset=new THREE.Vector3(0,.60,-.15);
  const wheelOffsets=[
-  new THREE.Vector3(-.9,.4,-1.2),
-  new THREE.Vector3(.9,.4,-1.2),
-  new THREE.Vector3(-.9,.4,1.2),
-  new THREE.Vector3(.9,.4,1.2)
+  new THREE.Vector3(-.9,-.45,-1.2),
+  new THREE.Vector3(.9,-.45,-1.2),
+  new THREE.Vector3(-.9,-.45,1.2),
+  new THREE.Vector3(.9,-.45,1.2)
  ];
  const wheelLocalRotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2));
  for(const vehicle of traffic){
