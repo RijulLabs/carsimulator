@@ -73,16 +73,22 @@ try {
   if (!initial.webgl) throw new Error('WebGL context was not created');
 
   await page.keyboard.down('w');
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(2500);
+  const driveWhileHeld = await page.evaluate(() => ({
+    speed: Number(document.querySelector('#speed')?.textContent ?? 0),
+    gear: document.querySelector('#gear')?.textContent?.trim(),
+    physics: window.__CITY_DRIVE_DEBUG__?.() ?? null,
+  }));
   await page.keyboard.up('w');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(400);
 
   const driven = await page.evaluate(() => ({
     speed: Number(document.querySelector('#speed')?.textContent ?? 0),
     gear: document.querySelector('#gear')?.textContent?.trim(),
+    physics: window.__CITY_DRIVE_DEBUG__?.() ?? null,
   }));
   if (driven.speed <= 0 || driven.gear !== 'D') {
-    throw new Error(`Vehicle did not accelerate forward: ${JSON.stringify(driven)}`);
+    throw new Error(`Vehicle did not accelerate forward. While held: ${JSON.stringify(driveWhileHeld)}. After release: ${JSON.stringify(driven)}`);
   }
 
   await page.keyboard.press('c');
