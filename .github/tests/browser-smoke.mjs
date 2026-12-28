@@ -30,7 +30,7 @@ page.on('requestfailed', request => {
 
 try {
   const response = await page.goto('http://127.0.0.1:4173/', {
-    waitUntil: 'domcontentloaded',
+    waitUntil: 'commit',
     timeout: 90000,
   });
   if (!response?.ok()) throw new Error(`Page returned HTTP ${response?.status()}`);
