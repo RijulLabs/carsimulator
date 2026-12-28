@@ -41,8 +41,6 @@ try {
   const hasCanvas = await page.locator('#world canvas').count();
   const hasSpeed = await page.locator('#speed').count();
   if (!hasCanvas || !hasSpeed) {
-    fs.mkdirSync('artifacts', { recursive: true });
-    await page.screenshot({ path: 'artifacts/city-drive-startup-failure.png', fullPage: true });
     console.log(JSON.stringify({
       startupFailed: true,
       hasCanvas,
