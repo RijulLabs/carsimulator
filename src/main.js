@@ -751,11 +751,11 @@ function addProceduralNoise(material){
   shader.uniforms.uSurfaceNoiseStrength={value:strength};
   shader.vertexShader=shader.vertexShader.replace(
    '#include <common>',
-   '#include <common>\\nvarying vec3 vSurfaceNoisePosition;'
+   '#include <common>\nvarying vec3 vSurfaceNoisePosition;'
   );
   shader.vertexShader=shader.vertexShader.replace(
    '#include <worldpos_vertex>',
-   '#include <worldpos_vertex>\\nvSurfaceNoisePosition = worldPosition.xyz;'
+   '#include <worldpos_vertex>\nvSurfaceNoisePosition = worldPosition.xyz;'
   );
   shader.fragmentShader=shader.fragmentShader.replace(
    '#include <common>',
@@ -810,7 +810,7 @@ vec3 noiseGradient=(sign(noiseDet)/noiseSafeDet)*
 normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);`
   );
  };
- material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-roughness-v3-'+strength.toFixed(4);
+ material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-roughness-v4-'+strength.toFixed(4);
  material.needsUpdate=true;
 }
 const noisyMaterials=new Set();
