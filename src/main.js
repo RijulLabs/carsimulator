@@ -1075,6 +1075,10 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    physicsBodies:physicsWorld.bodies.length
   })
  });
+ Object.defineProperty(window,'__CITY_DRIVE_COLLISION_PROBE__',{
+  configurable:true,
+  value:runCollisionProbes
+ });
 }
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='l')toggleLights();if(e.key.toLowerCase()==='r')resetPlayerCar();if(e.key===' ')handbrakeOn=true;held.add(e.key.toLowerCase());held.add(e.key);});
 addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());held.delete(e.key);if(e.key===' ')handbrakeOn=false;});
@@ -1115,6 +1119,96 @@ function resetPlayerCar(){
   playerVehicle.wheelInfos[i].rotation=0;
  }
 }
+
+function runCollisionProbes(){
+ const saveBody=body=>({
+  position:body.position.clone(),
+  quaternion:body.quaternion.clone(),
+  velocity:body.velocity.clone(),
+  angularVelocity:body.angularVelocity.clone(),
+  force:body.force.clone(),
+  torque:body.torque.clone()
+ });
+ const restoreBody=(body,state)=>{
+  body.position.copy(state.position);
+  body.quaternion.copy(state.quaternion);
+  body.velocity.copy(state.velocity);
+  body.angularVelocity.copy(state.angularVelocity);
+  body.force.copy(state.force);
+  body.torque.copy(state.torque);
+  body.aabbNeedsUpdate=true;
+  body.wakeUp();
+ };
+ const playerState=saveBody(carBody);
+ const trafficStates=traffic.map(v=>saveBody(v.body));
+ const savedControls=playerVehicle.wheelInfos.map(w=>({engineForce:w.engineForce,brake:w.brake,steering:w.steering}));
+ const results={};
+ const heading=new CANNON.Quaternion();
+ heading.setFromAxisAngle(new CANNON.Vec3(0,1,0),Math.PI);
+ try{
+  held.clear();handbrakeOn=false;resetHoldSeconds=0;
+  for(let i=0;i<4;i++){
+   playerVehicle.applyEngineForce(0,i);
+   playerVehicle.setBrake(0,i);
+   playerVehicle.setSteeringValue(0,i);
+  }
+  traffic.forEach(v=>{v.body.velocity.setZero();v.body.angularVelocity.setZero();});
+
+  // The hospital has a static collider at (-93, 6.5, 31), with its near
+  // facade at z=42.5. The car approaches it head-on from the road-side.
+  const hospitalCollider=physicsWorld.bodies.find(body=>
+   body.mass===0&&Math.abs(body.position.x+93)<.01&&Math.abs(body.position.z-31)<.01
+  );
+  let hitHospital=false;
+  const onHospitalCollision=event=>{if(event.body===hospitalCollider)hitHospital=true;};
+  carBody.addEventListener('collide',onHospitalCollision);
+  carBody.position.set(-93,1.06,46);
+  carBody.quaternion.copy(heading);
+  carBody.velocity.set(0,0,-18);
+  carBody.angularVelocity.setZero();
+  for(let i=0;i<90;i++)physicsWorld.step(1/60);
+  carBody.removeEventListener('collide',onHospitalCollision);
+  results.building={
+   colliderFound:Boolean(hospitalCollider),
+   collisionEvent:hitHospital,
+   startZ:46,
+   endZ:carBody.position.z,
+   stoppedBeforeWall:carBody.position.z>43
+  };
+
+  // Place one AI traffic car ahead of the player on a clear stretch of road.
+  // Both retain their real rigid-body colliders during this controlled impact.
+  const target=traffic[0].body;
+  let hitTraffic=false;
+  const onTrafficCollision=event=>{if(event.body===target)hitTraffic=true;};
+  carBody.addEventListener('collide',onTrafficCollision);
+  target.position.set(-62,.91,100);
+  target.quaternion.copy(heading);
+  target.velocity.setZero();target.angularVelocity.setZero();
+  carBody.position.set(-62,1.06,106);
+  carBody.quaternion.copy(heading);
+  carBody.velocity.set(0,0,-12);
+  carBody.angularVelocity.setZero();
+  for(let i=0;i<90;i++)physicsWorld.step(1/60);
+  carBody.removeEventListener('collide',onTrafficCollision);
+  results.traffic={
+   collisionEvent:hitTraffic,
+   playerEndZ:carBody.position.z,
+   trafficEndZ:target.position.z,
+   trafficMoved:Math.abs(target.position.z-100)>.05
+  };
+ }finally{
+  restoreBody(carBody,playerState);
+  traffic.forEach((v,index)=>restoreBody(v.body,trafficStates[index]));
+  for(let i=0;i<savedControls.length;i++){
+   playerVehicle.applyEngineForce(savedControls[i].engineForce,i);
+   playerVehicle.setBrake(savedControls[i].brake,i);
+   playerVehicle.setSteeringValue(savedControls[i].steering,i);
+  }
+ }
+ return results;
+}
+
 
 // Mouse/touch orbit camera: drag to circle the supercar; wheel to zoom.
 let orbitYaw=0,orbitPitch=.28,orbitRadius=11.5,dragging=false,lastPointerX=0,lastPointerY=0;
