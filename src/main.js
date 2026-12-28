@@ -660,19 +660,79 @@ function updateTrafficVisuals(){
  trafficWheelBatch.instanceMatrix.needsUpdate=true;
 }
 
-// Pedestrians walk along pavements; each has a head, torso and moving legs.
+// Pedestrians keep their walking cycle, but their repeated body parts are instanced.
 const pedestrians=[];
 const skinMat=new THREE.MeshStandardMaterial({color:0xc58e68});
+const pedestrianShirtMaterials=[0x2d5f9a,0x9a4439,0x3c7851,0x9b7a31].map(
+ color=>new THREE.MeshStandardMaterial({color,roughness:.88})
+);
+const pedestrianTorsoGeometry=new THREE.CapsuleGeometry(.22,.55,3,6);
+const pedestrianLegGeometry=new THREE.CylinderGeometry(.07,.08,.65,6);
 for(let i=0;i<18;i++){
- const g=new THREE.Group();scene.add(g);
- const shirt=new THREE.MeshStandardMaterial({color:[0x2d5f9a,0x9a4439,0x3c7851,0x9b7a31][i%4]});
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.55,3,6),shirt);torso.position.y=1.05;g.add(torso);
- const head=new THREE.Mesh(sphereGeo,skinMat);head.position.y=1.65;head.scale.set(.22,.25,.22);g.add(head);
- const legs=[];
- for(const x of [-.13,.13]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.65,6),black);leg.position.set(x,.38,0);g.add(leg);legs.push(leg);}
- g.position.set(i%2?14:-14,0,-250+i*28);
- pedestrians.push({mesh:g,legs,phase:i*.7,dir:1});
+ pedestrians.push({
+  x:i%2?14:-14,
+  z:-250+i*28,
+  phase:i*.7,
+  dir:1,
+  shirtIndex:i%4
+ });
 }
+const pedestrianTorsoBatches=[];
+const pedestrianDummy=new THREE.Object3D();
+for(let shirtIndex=0;shirtIndex<pedestrianShirtMaterials.length;shirtIndex++){
+ const selected=pedestrians.filter(p=>p.shirtIndex===shirtIndex);
+ const batch=new THREE.InstancedMesh(pedestrianTorsoGeometry,pedestrianShirtMaterials[shirtIndex],selected.length);
+ batch.name='Instanced pedestrian torsos '+shirtIndex;
+ batch.castShadow=true;
+ batch.receiveShadow=true;
+ batch.frustumCulled=false;
+ selected.forEach((p,index)=>{
+  p.torsoBatch=batch;p.torsoIndex=index;
+  pedestrianDummy.position.set(p.x,1.05,p.z);
+  pedestrianDummy.rotation.set(0,0,0);
+  pedestrianDummy.scale.set(1,1,1);
+  pedestrianDummy.updateMatrix();
+  batch.setMatrixAt(index,pedestrianDummy.matrix);
+ });
+ batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ batch.instanceMatrix.needsUpdate=true;
+ scene.add(batch);
+ pedestrianTorsoBatches.push(batch);
+}
+const pedestrianHeadBatch=new THREE.InstancedMesh(sphereGeo,skinMat,pedestrians.length);
+pedestrianHeadBatch.name='Instanced pedestrian heads';
+pedestrianHeadBatch.castShadow=true;
+pedestrianHeadBatch.receiveShadow=true;
+pedestrianHeadBatch.frustumCulled=false;
+const pedestrianLegBatch=new THREE.InstancedMesh(pedestrianLegGeometry,black,pedestrians.length*2);
+pedestrianLegBatch.name='Animated instanced pedestrian legs';
+pedestrianLegBatch.castShadow=true;
+pedestrianLegBatch.receiveShadow=true;
+pedestrianLegBatch.frustumCulled=false;
+pedestrianLegBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+pedestrians.forEach((p,index)=>{
+ p.headIndex=index;
+ pedestrianDummy.position.set(p.x,1.65,p.z);
+ pedestrianDummy.rotation.set(0,0,0);
+ pedestrianDummy.scale.set(.22,.25,.22);
+ pedestrianDummy.updateMatrix();
+ pedestrianHeadBatch.setMatrixAt(index,pedestrianDummy.matrix);
+ p.legIndices=[];
+ for(let side=0;side<2;side++){
+  const legIndex=index*2+side;
+  p.legIndices.push(legIndex);
+  pedestrianDummy.position.set(p.x+(side===0?-.13:.13),.38,p.z);
+  pedestrianDummy.rotation.set(0,0,0);
+  pedestrianDummy.scale.set(1,1,1);
+  pedestrianDummy.updateMatrix();
+  pedestrianLegBatch.setMatrixAt(legIndex,pedestrianDummy.matrix);
+ }
+});
+pedestrianHeadBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+pedestrianHeadBatch.instanceMatrix.needsUpdate=true;
+pedestrianLegBatch.instanceMatrix.needsUpdate=true;
+scene.add(pedestrianHeadBatch,pedestrianLegBatch);
+const pedestrianBatchCount=pedestrianTorsoBatches.length+2;
 
 // Premium sports sedan: exterior bodywork and a complete visible cockpit.
 const car=new THREE.Group();scene.add(car);car.position.set(0,.03,0);
@@ -1082,7 +1142,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    renderFrameCount,
    lastSimulationDelta,
    renderStats:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
-   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0),carExterior:carExteriorBatchStats,cockpit:cockpitBatchStats,trafficVehicles:traffic.length,trafficVisualBatches:trafficBodyBatchCount},
+   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0),carExterior:carExteriorBatchStats,cockpit:cockpitBatchStats,trafficVehicles:traffic.length,trafficVisualBatches:trafficBodyBatchCount,pedestrians:pedestrians.length,pedestrianBatches:pedestrianBatchCount},
    graphics:{highQuality,shadows:renderer.shadowMap.enabled,proceduralNoise:highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
    physicsBodies:physicsWorld.bodies.length
   })
@@ -1498,13 +1558,34 @@ function animate(){
  steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);
  brakePedal.position.y=reverse?.04:.12;gasPedal.position.y=forward?.04:.12;
  updateTrafficVisuals();
- // Pedestrian strolling animation.
+ // Pedestrian strolling animation updates instanced torso, head and leg transforms.
  pedestrians.forEach(p=>{
   p.phase+=dt*5;
-  p.mesh.position.z+=p.dir*dt*1.15;
-  if(p.mesh.position.z>285)p.mesh.position.z=-285;
-  p.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(p.phase+i*Math.PI)*.55;});
+  p.z+=p.dir*dt*1.15;
+  if(p.z>285)p.z=-285;
+
+  pedestrianDummy.position.set(p.x,1.05,p.z);
+  pedestrianDummy.rotation.set(0,0,0);
+  pedestrianDummy.scale.set(1,1,1);
+  pedestrianDummy.updateMatrix();
+  p.torsoBatch.setMatrixAt(p.torsoIndex,pedestrianDummy.matrix);
+
+  pedestrianDummy.position.set(p.x,1.65,p.z);
+  pedestrianDummy.scale.set(.22,.25,.22);
+  pedestrianDummy.updateMatrix();
+  pedestrianHeadBatch.setMatrixAt(p.headIndex,pedestrianDummy.matrix);
+
+  for(let side=0;side<2;side++){
+   pedestrianDummy.position.set(p.x+(side===0?-.13:.13),.38,p.z);
+   pedestrianDummy.rotation.set(Math.sin(p.phase+side*Math.PI)*.55,0,0);
+   pedestrianDummy.scale.set(1,1,1);
+   pedestrianDummy.updateMatrix();
+   pedestrianLegBatch.setMatrixAt(p.legIndices[side],pedestrianDummy.matrix);
+  }
  });
+ pedestrianTorsoBatches.forEach(batch=>{batch.instanceMatrix.needsUpdate=true;});
+ pedestrianHeadBatch.instanceMatrix.needsUpdate=true;
+ pedestrianLegBatch.instanceMatrix.needsUpdate=true;
  const phase=Math.floor(t/12)%2;
  signalHeads.forEach(signal=>setSignal(signal.lamps,signal.axis==='z'?(phase===0?2:0):(phase===1?2:0)));
  // Aircraft rolls along the runway, lifts off, loops overhead and returns to land.
