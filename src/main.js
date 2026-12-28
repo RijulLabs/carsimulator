@@ -176,14 +176,14 @@ function addStaticBox(x,y,z,hx,hy,hz,material=buildingPhysicsMaterial){
 }
 const groundBody=new CANNON.Body({mass:0,material:roadPhysicsMaterial});
 groundBody.addShape(new CANNON.Box(new CANNON.Vec3(310,.5,310)));
-groundBody.position.set(0,-1.1,0);
+groundBody.position.set(0,-.5,0);
 physicsWorld.addBody(groundBody);
 // Invisible perimeter walls keep vehicles inside the playable city.
 addStaticBox(-312,8,0,.8,8,312);addStaticBox(312,8,0,.8,8,312);
 addStaticBox(0,8,-312,312,8,.8);addStaticBox(0,8,312,312,8,.8);
 
 // Ground and a connected city street grid.
-box(scene,0,-1.1,0,620,1,620,mats.grass);
+box(scene,0,-.5,0,620,1,620,mats.grass);
 const roadWidth=18, block=62, span=310;
 for(let p=-span;p<=span;p+=block){
  box(scene,p,0,0,roadWidth,.18,620,mats.road);
@@ -448,6 +448,7 @@ const carModel=new THREE.Group();carModel.rotation.y=Math.PI;car.add(carModel);
 const carBody=new CANNON.Body({mass:1450,material:vehiclePhysicsMaterial,linearDamping:.035,angularDamping:.48});
 carBody.addShape(new CANNON.Box(new CANNON.Vec3(1.16,.56,2.35)));
 carBody.position.set(0,1.06,0);
+carBody.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),Math.PI);
 carBody.allowSleep=false;
 // Four raycast wheels add spring suspension, compression damping and tyre friction.
 const playerVehicle=new CANNON.RaycastVehicle({
