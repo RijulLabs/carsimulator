@@ -442,11 +442,43 @@ for(let i=0;i<18;i++){
 const car=new THREE.Group();scene.add(car);car.position.set(0,.03,0);
 // The player vehicle is a real dynamic rigid body. Its collider includes the
 // lower wheel envelope so it stays grounded while retaining a stable chassis.
-const carBody=new CANNON.Body({mass:1450,material:vehiclePhysicsMaterial,linearDamping:.055,angularDamping:.82});
-carBody.addShape(new CANNON.Box(new CANNON.Vec3(1.23,.97,2.55)));
+const carBody=new CANNON.Body({mass:1450,material:vehiclePhysicsMaterial,linearDamping:.035,angularDamping:.48});
+carBody.addShape(new CANNON.Box(new CANNON.Vec3(1.16,.56,2.35)));
 carBody.position.set(0,1.06,0);
 carBody.allowSleep=false;
-physicsWorld.addBody(carBody);
+// Four raycast wheels add spring suspension, compression damping and tyre friction.
+const playerVehicle=new CANNON.RaycastVehicle({
+ chassisBody:carBody,
+ indexRightAxis:0,
+ indexForwardAxis:2,
+ indexUpAxis:1
+});
+const wheelConnections=[
+ new CANNON.Vec3(-1.05,-.18,-1.55),
+ new CANNON.Vec3(1.05,-.18,-1.55),
+ new CANNON.Vec3(-1.05,-.18,1.55),
+ new CANNON.Vec3(1.05,-.18,1.55)
+];
+const wheelOptions={
+ radius:.49,
+ directionLocal:new CANNON.Vec3(0,-1,0),
+ suspensionStiffness:42,
+ suspensionRestLength:.30,
+ frictionSlip:3.6,
+ dampingRelaxation:2.3,
+ dampingCompression:4.4,
+ maxSuspensionForce:120000,
+ rollInfluence:.06,
+ axleLocal:new CANNON.Vec3(1,0,0),
+ maxSuspensionTravel:.22,
+ customSlidingRotationalSpeed:-30,
+ useCustomSlidingRotationalSpeed:true
+};
+wheelConnections.forEach(connection=>playerVehicle.addWheel({
+ ...wheelOptions,
+ chassisConnectionPointLocal:connection
+}));
+playerVehicle.addToWorld(physicsWorld);
 const paint=new THREE.MeshPhysicalMaterial({
  color:0xf0bd08,metalness:.62,roughness:.19,
  clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.15,
@@ -514,39 +546,50 @@ for(const x of [-1,1]){
  box(car,x*1.19,1.01,-.3,.045,.12,.65,chrome);
 }
 // High-poly wheel assemblies: dense tire/rim topology, brake hardware and sculpted arches.
-const wheelMeshes=[];
+const wheelGroups=[];
 const brakeDiscMat=new THREE.MeshStandardMaterial({color:0x899196,metalness:.88,roughness:.32});
 const brakeCaliperMat=new THREE.MeshStandardMaterial({color:0xb3261e,metalness:.55,roughness:.3});
 const wheelArchMat=new THREE.MeshStandardMaterial({color:0x0b1013,metalness:.48,roughness:.3});
-for(const x of [-1.12,1.12])for(const z of [-1.55,1.55]){
+// Order matches the raycast vehicle: front-left, front-right, rear-left, rear-right.
+for(const z of [-1.55,1.55])for(const x of [-1.05,1.05]){
+ const wheelGroup=new THREE.Group();
+ wheelGroup.position.set(x,.55,z);
+ car.add(wheelGroup);
+ wheelGroups.push(wheelGroup);
+
  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.3,64,2),rubber);
- tire.rotation.z=Math.PI/2;tire.position.set(x,.55,z);tire.castShadow=true;tire.receiveShadow=true;car.add(tire);wheelMeshes.push(tire);
+ tire.rotation.z=Math.PI/2;tire.castShadow=true;tire.receiveShadow=true;wheelGroup.add(tire);
  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.335,.335,.322,64,2),chrome);
- rim.rotation.z=Math.PI/2;rim.position.copy(tire.position);rim.castShadow=true;car.add(rim);
- const disc=new THREE.Mesh(new THREE.CylinderGeometry(.255,.255,.326,48,2),brakeDiscMat);
- disc.rotation.z=Math.PI/2;disc.position.copy(tire.position);car.add(disc);
+ rim.rotation.z=Math.PI/2;rim.castShadow=true;wheelGroup.add(rim);
+ const disc=new THREE.Mesh(new THREE.CylinderGeometry(.255,.255,.055,48,2),brakeDiscMat);
+ disc.rotation.z=Math.PI/2;wheelGroup.add(disc);
  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.34,32),trim);
- hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);car.add(hub);
- for(let j=0;j<12;j++){
-  const angle=j*Math.PI/6;
-  const spoke=new THREE.Mesh(new THREE.BoxGeometry(.052,.245,.045),chrome);
-  spoke.position.set(x+Math.cos(angle)*.19,.55+Math.sin(angle)*.19,z);
-  spoke.rotation.x=0;spoke.rotation.z=angle-Math.PI/2;car.add(spoke);
+ hub.rotation.z=Math.PI/2;wheelGroup.add(hub);
+
+ // Ten double-sided spokes sit in the wheel's Y-Z plane, around its X axle.
+ for(const side of [-1,1])for(let j=0;j<10;j++){
+  const angle=j*Math.PI/5;
+  const spoke=new THREE.Mesh(new THREE.BoxGeometry(.045,.245,.052),chrome);
+  spoke.position.set(side*.164,Math.cos(angle)*.19,Math.sin(angle)*.19);
+  spoke.rotation.x=angle;wheelGroup.add(spoke);
   const lug=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),chrome);
-  lug.position.set(x+Math.cos(angle)*.125,.55+Math.sin(angle)*.125,z+(x>0?.18:-.18));car.add(lug);
+  lug.position.set(side*.19,Math.cos(angle)*.12,Math.sin(angle)*.12);
+  wheelGroup.add(lug);
  }
- const caliper=new THREE.Mesh(new THREE.BoxGeometry(.11,.2,.13),brakeCaliperMat);
- caliper.position.set(x+ (x>0?.19:-.19),.72,z-.16);car.add(caliper);
- // Smooth tubular arch trim follows the upper wheel opening.
+ const caliper=new THREE.Mesh(new THREE.BoxGeometry(.12,.2,.13),brakeCaliperMat);
+ caliper.position.set(x>0?-.105:.105,.1,-.16);wheelGroup.add(caliper);
+
+ // Smooth tubular arch trim follows the suspension's wheel path.
  const archPoints=[];
  for(let j=0;j<=32;j++){
-  const a=Math.PI-j*Math.PI/32;
-  archPoints.push(new THREE.Vector3(x*1.01,.55+Math.sin(a)*.555,z+Math.cos(a)*.555));
+  const angle=Math.PI-j*Math.PI/32;
+  archPoints.push(new THREE.Vector3(x*1.01,.55+Math.sin(angle)*.555,z+Math.cos(angle)*.555));
  }
  const archCurve=new THREE.CatmullRomCurve3(archPoints);
  const arch=new THREE.Mesh(new THREE.TubeGeometry(archCurve,64,.035,10,false),wheelArchMat);
  arch.castShadow=true;car.add(arch);
 }
+
 // Cockpit shell: seats, headrests, center console, dashboard and windshield frame.
 const cabin=new THREE.Group();car.add(cabin);
 box(cabin,0,1.43,-.55,1.78,.12,2.35,leather);
@@ -720,7 +763,6 @@ scene.add(roadReflection);
 // Camera anchors: driver eye point and a chase camera point.
 const eyePoint=new THREE.Vector3(-.12,2.0,-.62);
 const lookPoint=new THREE.Vector3(-.12,1.98,-12);
-const wheelSpin=wheelMeshes;
 const controls = document.createElement('div');
 controls.className='drive-ui';
 controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <span>COCKPIT EDITION</span><button id="quality" class="quality">HIGH GRAPHICS: OFF</button></div><div class="drive-status"><span id="gear">P</span><span id="lights">LIGHTS OFF</span><div class="speed-box"><b id="speed">0</b><small>KM/H</small></div></div></div><div class="drive-bottom"><div class="control-cluster"><button data-key="ArrowLeft" class="round">◀</button><button data-key="ArrowRight" class="round">▶</button><button id="cameraMode" class="utility">COCKPIT VIEW</button></div><div class="control-cluster"><button data-key="ArrowDown" class="brake">BRAKE</button><button data-key="ArrowUp" class="accelerate">THROTTLE</button><button id="handbrake" class="utility">HANDBRAKE</button></div></div><div class="drive-help">DRAG MOUSE TO ORBIT · SCROLL TO ZOOM · WASD DRIVE · C COCKPIT · L LIGHTS · R RESET</div><div class="cockpit-actions"><button id="lightsBtn">LIGHTS</button><button id="hornBtn">HORN</button></div>';
@@ -760,6 +802,13 @@ let steerAngle=0,highQuality=false;
 function resetPlayerCar(){
  carBody.position.set(0,1.06,0);carBody.velocity.setZero();carBody.angularVelocity.setZero();
  carBody.force.setZero();carBody.torque.setZero();carBody.quaternion.set(0,0,0,1);
+ carBody.aabbNeedsUpdate=true;carBody.wakeUp();steerAngle=0;
+ for(let i=0;i<4;i++){
+  playerVehicle.applyEngineForce(0,i);
+  playerVehicle.setBrake(0,i);
+  playerVehicle.setSteeringValue(0,i);
+  playerVehicle.wheelInfos[i].rotation=0;
+ }
 }
 
 // Mouse/touch orbit camera: drag to circle the supercar; wheel to zoom.
@@ -896,22 +945,35 @@ function animate(){
  const reverse=held.has('s')||held.has('ArrowDown');
  const left=held.has('a')||held.has('ArrowLeft');
  const right=held.has('d')||held.has('ArrowRight');
- // Apply engine, braking, tyre grip and steering forces to the rigid-body chassis.
+ // Rear-wheel drive, four-wheel braking and speed-sensitive front-wheel steering.
  const forwardAxis=carBody.quaternion.vmult(new CANNON.Vec3(0,0,-1));
  const currentForwardSpeed=carBody.velocity.dot(forwardAxis);
- if(forward&&currentForwardSpeed<42)carBody.applyLocalForce(new CANNON.Vec3(0,0,-12500),new CANNON.Vec3(0,0,0));
- if(reverse){
-  if(currentForwardSpeed>1.2)carBody.applyLocalForce(new CANNON.Vec3(0,0,24500),new CANNON.Vec3(0,0,0));
-  else if(currentForwardSpeed>-9)carBody.applyLocalForce(new CANNON.Vec3(0,0,7600),new CANNON.Vec3(0,0,0));
- }
- const localVelocity=carBody.quaternion.clone().conjugate().vmult(carBody.velocity);
- const lateralGrip=handbrakeOn?1.05:5.2;
- carBody.applyLocalForce(new CANNON.Vec3(-localVelocity.x*1450*lateralGrip,0,0),new CANNON.Vec3(0,0,0));
  const steering=(left?1:0)-(right?1:0);
- steerAngle=THREE.MathUtils.damp(steerAngle,steering*.48,5,dt);
- const steerStrength=THREE.MathUtils.clamp(Math.abs(currentForwardSpeed)/8,0,1);
- carBody.angularDamping=handbrakeOn?.48:.82;
- carBody.torque.y=steerAngle*steerStrength*11200*Math.sign(currentForwardSpeed||1);
+ const steeringLimit=.48*THREE.MathUtils.clamp(1-Math.abs(currentForwardSpeed)/58,.38,1);
+ steerAngle=THREE.MathUtils.damp(steerAngle,steering*steeringLimit,5,dt);
+ playerVehicle.setSteeringValue(steerAngle,0);
+ playerVehicle.setSteeringValue(steerAngle,1);
+ for(let i=0;i<4;i++){
+  playerVehicle.applyEngineForce(0,i);
+  playerVehicle.setBrake(0,i);
+  playerVehicle.wheelInfos[i].frictionSlip=(handbrakeOn&&i>=2)?1.0:3.6;
+ }
+ if(forward&&currentForwardSpeed<42){
+  playerVehicle.applyEngineForce(6200,2);
+  playerVehicle.applyEngineForce(6200,3);
+ }
+ if(reverse){
+  if(currentForwardSpeed>1.2){
+   for(let i=0;i<4;i++)playerVehicle.setBrake(5200,i);
+  }else if(currentForwardSpeed>-9){
+   playerVehicle.applyEngineForce(-3600,2);
+   playerVehicle.applyEngineForce(-3600,3);
+  }
+ }
+ if(handbrakeOn){
+  playerVehicle.setBrake(8500,2);
+  playerVehicle.setBrake(8500,3);
+ }
  // AI cars have their own collision bodies and follow marked city lanes.
  traffic.forEach(v=>{
   const b=v.body;
@@ -939,12 +1001,24 @@ function animate(){
  const visualOriginOffset=carBody.quaternion.vmult(new CANNON.Vec3(0,1.03,0));
  car.position.set(carBody.position.x-visualOriginOffset.x,carBody.position.y-visualOriginOffset.y,carBody.position.z-visualOriginOffset.z);
  car.quaternion.set(carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w);
+ car.updateMatrixWorld(true);
+ const chassisInverse=car.quaternion.clone().invert();
+ for(let i=0;i<4;i++){
+  playerVehicle.updateWheelTransform(i);
+  const wheelTransform=playerVehicle.wheelInfos[i].worldTransform;
+  const wheelWorldPosition=new THREE.Vector3(wheelTransform.position.x,wheelTransform.position.y,wheelTransform.position.z);
+  wheelGroups[i].position.copy(car.worldToLocal(wheelWorldPosition));
+  const wheelWorldQuaternion=new THREE.Quaternion(
+   wheelTransform.quaternion.x,wheelTransform.quaternion.y,
+   wheelTransform.quaternion.z,wheelTransform.quaternion.w
+  );
+  wheelGroups[i].quaternion.copy(chassisInverse.clone().multiply(wheelWorldQuaternion));
+ }
  tailLampMat.emissiveIntensity=(reverse||handbrakeOn)?3.2:1.4;
  speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);
  gearReadout.textContent=Math.abs(velocity)<.2?'P':velocity>0?'D':'R';
  steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);
  brakePedal.position.y=reverse?.04:.12;gasPedal.position.y=forward?.04:.12;
- wheelSpin.forEach(w=>w.rotation.x+=velocity*dt*2.1);
  traffic.forEach(v=>{
   v.mesh.position.set(v.body.position.x,v.body.position.y-.85,v.body.position.z);
   v.mesh.quaternion.set(v.body.quaternion.x,v.body.quaternion.y,v.body.quaternion.z,v.body.quaternion.w);
