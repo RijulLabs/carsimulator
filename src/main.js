@@ -210,6 +210,11 @@ const windowMats=[0x668797,0x7899a6,0x536f7d].map(c=>new THREE.MeshStandardMater
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b5c,roughness:.95});
 const shopSignMat=new THREE.MeshStandardMaterial({color:0x203d4b,emissive:0x071a22,emissiveIntensity:.35});
 const doorFrameMat=new THREE.MeshStandardMaterial({color:0x555e61,metalness:.35,roughness:.65});
+// Batch repeated facade windows into instanced meshes to reduce draw calls.
+const windowBatches=windowMats.map(()=>[]);
+function queueWindow(x,y,z,w,h,d,materialIndex){
+ windowBatches[materialIndex].push({x,y,z,w,h,d});
+}
 let buildingIndex=0;
 // Roads run on a 62-unit grid. Place buildings in the blocks BETWEEN roads.
 for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
@@ -250,20 +255,21 @@ for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
   box(scene,x,h+.21,z,w+.15,.42,d+.15,roofMat);
   if(rand()>.35)box(scene,x+(rand()-.5)*w*.45,h+.97,z+(rand()-.5)*d*.4,2.2,1.1,2.2,roofMat);
   // Repeated windows on all four visible faces.
-  const winMat=windowMats[Math.floor(rand()*windowMats.length)];
+  const winMatIndex=Math.floor(rand()*windowMats.length);
+  const winMat=windowMats[winMatIndex];
   const rows=Math.max(1,Math.floor(h/3.2));
   const cols=Math.max(2,Math.floor(w/2.8));
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
    const wy=1.5+r*3.0;
    const wx=x-w/2+(c+.5)*w/cols;
-   box(scene,wx,wy,z+d/2+.012,.95,1.25,.045,winMat);
-   box(scene,wx,wy,z-d/2-.012,.95,1.25,.045,winMat);
+   queueWindow(wx,wy,z+d/2+.012,.95,1.25,.045,winMatIndex);
+   queueWindow(wx,wy,z-d/2-.012,.95,1.25,.045,winMatIndex);
   }
   const sideRows=Math.max(2,Math.floor(d/2.8));
   for(let r=0;r<rows;r++)for(let c=0;c<sideRows;c++){
    const wz=z-d/2+(c+.5)*d/sideRows,wy=1.5+r*3;
-   box(scene,x+w/2+.012,wy,wz,.045,1.25,.95,winMat);
-   box(scene,x-w/2-.012,wy,wz,.045,1.25,.95,winMat);
+   queueWindow(x+w/2+.012,wy,wz,.045,1.25,.95,winMatIndex);
+   queueWindow(x-w/2-.012,wy,wz,.045,1.25,.95,winMatIndex);
   }
   // Ground-floor entrance, framed glass door and storefront sign.
   box(scene,x,1.48,z+d/2+.075,1.35,2.12,.09,windowMats[1]);
@@ -281,6 +287,27 @@ for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
   buildingIndex++;
  }
 }
+// Build one InstancedMesh per facade-glass material. Every window keeps its
+// original transform and size, but shares a single GPU draw call per material.
+const windowInstanceCounts=windowBatches.map(batch=>batch.length);
+const windowDummy=new THREE.Object3D();
+windowBatches.forEach((instances,materialIndex)=>{
+ if(!instances.length)return;
+ const windows=new THREE.InstancedMesh(boxGeo,windowMats[materialIndex],instances.length);
+ windows.name='City facade windows '+materialIndex;
+ windows.castShadow=false;
+ windows.receiveShadow=true;
+ for(let i=0;i<instances.length;i++){
+  const item=instances[i];
+  windowDummy.position.set(item.x,item.y,item.z);
+  windowDummy.scale.set(item.w,item.h,item.d);
+  windowDummy.rotation.set(0,0,0);
+  windowDummy.updateMatrix();
+  windows.setMatrixAt(i,windowDummy.matrix);
+ }
+ windows.instanceMatrix.needsUpdate=true;
+ scene.add(windows);
+});
 
 // Trees, bushes and street furniture along pavements and in green spaces.
 function tree(x,z,scale=1){
