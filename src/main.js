@@ -776,7 +776,7 @@ const speedReadout=document.querySelector('#speed');
 const gearReadout=document.querySelector('#gear');
 let cameraMode='third',headlightsOn=false,handbrakeOn=false;
 const headlights=[];
-for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);car.add(lamp);car.add(lamp.target);headlights.push(lamp);}
+for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);carModel.add(lamp);carModel.add(lamp.target);headlights.push(lamp);}
 const held=new Set();
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='l')toggleLights();if(e.key.toLowerCase()==='r')resetPlayerCar();if(e.key===' ')handbrakeOn=true;held.add(e.key.toLowerCase());held.add(e.key);});
 addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());held.delete(e.key);if(e.key===' ')handbrakeOn=false;});
