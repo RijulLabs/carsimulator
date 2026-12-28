@@ -188,6 +188,8 @@ addStaticBox(-312,8,0,.8,8,312);addStaticBox(312,8,0,.8,8,312);
 addStaticBox(0,8,-312,312,8,.8);addStaticBox(0,8,312,312,8,.8);
 
 // Ground and a connected city street grid.
+const laneDashInstances=[];
+function queueLaneDash(x,y,z,w,h,d){laneDashInstances.push({x,y,z,w,h,d});}
 box(scene,0,-.5,0,620,1,620,mats.grass);
 const roadWidth=18, block=62, span=310;
 for(let p=-span;p<=span;p+=block){
@@ -204,10 +206,26 @@ for(let p=-span;p<=span;p+=block){
  }
  // broken centre lane markings
  for(let t=-300;t<300;t+=13){
-  box(scene,p,.12,t,0.22,.035,6,mats.line);
-  box(scene,t,.12,p,6,.035,0.22,mats.line);
+  queueLaneDash(p,.12,t,0.22,.035,6);
+  queueLaneDash(t,.12,p,6,.035,0.22);
  }
 }
+
+// Render all road dashes with one instanced draw call instead of over a thousand meshes.
+const laneMarkings=new THREE.InstancedMesh(boxGeo,mats.line,laneDashInstances.length);
+laneMarkings.name='Instanced road lane markings';
+laneMarkings.castShadow=false;
+laneMarkings.receiveShadow=false;
+const laneDashDummy=new THREE.Object3D();
+laneDashInstances.forEach((item,index)=>{
+ laneDashDummy.position.set(item.x,item.y,item.z);
+ laneDashDummy.scale.set(item.w,item.h,item.d);
+ laneDashDummy.rotation.set(0,0,0);
+ laneDashDummy.updateMatrix();
+ laneMarkings.setMatrixAt(index,laneDashDummy.matrix);
+});
+laneMarkings.instanceMatrix.needsUpdate=true;
+scene.add(laneMarkings);
 
 // Building blocks: varied heights, silhouettes, facades and rooftop details.
 const buildingColors=[0xb7b1a5,0xc8c1b2,0x9daeb2,0xb9a28d,0x8d9a9c,0xd0c9bb,0x9a9990];
