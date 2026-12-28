@@ -21,9 +21,9 @@ const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-
 renderer.info.autoReset=false;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = true;
+renderer.shadowMap.autoUpdate = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -948,7 +948,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    lastSimulationDelta,
    renderStats:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
    batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0)},
-   graphics:{highQuality,proceduralNoise:highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
+   graphics:{highQuality,shadows:renderer.shadowMap.enabled,proceduralNoise:highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
    physicsBodies:physicsWorld.bodies.length
   })
  });
@@ -1129,7 +1129,9 @@ document.querySelector('#quality').addEventListener('click',()=>{
  highQuality=!highQuality;
  setProceduralNoiseEnabled(highQuality);
  renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?1.6:1.0));
- renderer.shadowMap.enabled=true;
+ renderer.shadowMap.enabled=highQuality;
+ renderer.shadowMap.autoUpdate=highQuality;
+ sun.shadow.needsUpdate=true;
  sun.shadow.mapSize.set(highQuality?2048:1024,highQuality?2048:1024);
  sun.shadow.radius=highQuality?7:3;
  sun.shadow.blurSamples=highQuality?16:8;
