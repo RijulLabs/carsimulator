@@ -18,7 +18,7 @@ camera.position.set(112, 105, 142);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -904,6 +904,7 @@ function animate(){
  velocity=carBody.velocity.dot(playerForward);
  car.position.set(carBody.position.x,carBody.position.y-1.03,carBody.position.z);
  car.quaternion.set(carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w);
+ tailLampMat.emissiveIntensity=(reverse||handbrakeOn)?3.2:1.4;
  speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);
  gearReadout.textContent=Math.abs(velocity)<.2?'P':velocity>0?'D':'R';
  steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);
