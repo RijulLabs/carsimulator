@@ -980,8 +980,10 @@ function animate(){
  const left=held.has('a')||held.has('ArrowLeft');
  const right=held.has('d')||held.has('ArrowRight');
  // Rear-wheel drive, four-wheel braking and speed-sensitive front-wheel steering.
- const forwardAxis=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
- const currentForwardSpeed=carBody.velocity.dot(forwardAxis);
+ const forwardAxis3D=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
+ const forwardAxis=new CANNON.Vec3(forwardAxis3D.x,0,forwardAxis3D.z);
+ if(forwardAxis.lengthSquared()<1e-6)forwardAxis.set(0,0,1);else forwardAxis.normalize();
+ const currentForwardSpeed=carBody.velocity.x*forwardAxis.x+carBody.velocity.z*forwardAxis.z;
  const resetHolding=resetHoldSeconds>0;
  const steering=(left?1:0)-(right?1:0);
  const steeringLimit=.48*THREE.MathUtils.clamp(1-Math.abs(currentForwardSpeed)/58,.38,1);
@@ -1033,11 +1035,19 @@ function animate(){
   carBody.angularVelocity.setZero();
  }
  if(carBody.position.y<-5)resetPlayerCar();
- const playerForward=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
- let velocity=carBody.velocity.dot(playerForward);
- if(velocity>42)carBody.velocity.vsub(playerForward.scale(velocity-42),carBody.velocity);
- if(velocity<-9)carBody.velocity.vsub(playerForward.scale(velocity+9),carBody.velocity);
- velocity=carBody.velocity.dot(playerForward);
+ const playerForward3D=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
+ const playerForward=new CANNON.Vec3(playerForward3D.x,0,playerForward3D.z);
+ if(playerForward.lengthSquared()<1e-6)playerForward.set(0,0,1);else playerForward.normalize();
+ let velocity=carBody.velocity.x*playerForward.x+carBody.velocity.z*playerForward.z;
+ if(velocity>42){
+  carBody.velocity.x-=playerForward.x*(velocity-42);
+  carBody.velocity.z-=playerForward.z*(velocity-42);
+ }
+ if(velocity<-9){
+  carBody.velocity.x-=playerForward.x*(velocity+9);
+  carBody.velocity.z-=playerForward.z*(velocity+9);
+ }
+ velocity=carBody.velocity.x*playerForward.x+carBody.velocity.z*playerForward.z;
  const visualOriginOffset=carBody.quaternion.vmult(new CANNON.Vec3(0,1.03,0));
  car.position.set(carBody.position.x-visualOriginOffset.x,carBody.position.y-visualOriginOffset.y,carBody.position.z-visualOriginOffset.z);
  car.quaternion.set(carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w);
