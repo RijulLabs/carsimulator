@@ -537,6 +537,65 @@ renderer.domElement.addEventListener('wheel',e=>{
  orbitRadius=THREE.MathUtils.clamp(orbitRadius+e.deltaY*.012,4.8,24);
 },{passive:false});
 
+// Procedural world-space surface noise: adds subtle natural grain without image textures.
+function addProceduralNoise(material){
+ if(!material || !material.isMeshStandardMaterial || material.transparent) return;
+ const roughness=material.roughness ?? .6;
+ const metalness=material.metalness ?? 0;
+ // Rough surfaces receive more visible grain; glossy paint and metal stay restrained.
+ const strength=THREE.MathUtils.clamp(.012+roughness*.045-metalness*.018,.008,.065);
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.uSurfaceNoiseStrength={value:strength};
+  shader.vertexShader=shader.vertexShader.replace(
+   '#include <common>',
+   '#include <common>\\nvarying vec3 vSurfaceNoisePosition;'
+  );
+  shader.vertexShader=shader.vertexShader.replace(
+   '#include <worldpos_vertex>',
+   '#include <worldpos_vertex>\\nvSurfaceNoisePosition = worldPosition.xyz;'
+  );
+  shader.fragmentShader=shader.fragmentShader.replace(
+   '#include <common>',
+   `#include <common>
+varying vec3 vSurfaceNoisePosition;
+uniform float uSurfaceNoiseStrength;
+float surfaceHash(vec3 p){
+ p=fract(p*.3183099+vec3(.1,.2,.3));
+ p*=17.0;
+ return fract(p.x*p.y*p.z*(p.x+p.y+p.z));
+}
+float surfaceNoise(vec3 p){
+ vec3 i=floor(p),f=fract(p);
+ f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(surfaceHash(i),surfaceHash(i+vec3(1,0,0)),f.x),
+                mix(surfaceHash(i+vec3(0,1,0)),surfaceHash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(surfaceHash(i+vec3(0,0,1)),surfaceHash(i+vec3(1,0,1)),f.x),
+                mix(surfaceHash(i+vec3(0,1,1)),surfaceHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+}`
+  );
+  shader.fragmentShader=shader.fragmentShader.replace(
+   '#include <color_fragment>',
+   `#include <color_fragment>
+float surfaceGrain=surfaceNoise(vSurfaceNoisePosition*2.35);
+float surfaceFine=surfaceNoise(vSurfaceNoisePosition*11.0);
+float surfaceVariation=(surfaceGrain-.5)*1.35+(surfaceFine-.5)*.32;
+diffuseColor.rgb*=1.0+surfaceVariation*uSurfaceNoiseStrength;`
+  );
+ };
+ material.customProgramCacheKey=()=> 'maviyo-procedural-surface-noise-v1-'+strength.toFixed(4);
+ material.needsUpdate=true;
+}
+const noisyMaterials=new Set();
+scene.traverse(object=>{
+ if(!object.isMesh) return;
+ const list=Array.isArray(object.material)?object.material:[object.material];
+ for(const material of list){
+  if(material && !noisyMaterials.has(material)){
+   noisyMaterials.add(material);
+   addProceduralNoise(material);
+  }
+ }
+});
 const clock=new THREE.Clock();
 document.querySelector('#quality').addEventListener('click',()=>{
  highQuality=!highQuality;
