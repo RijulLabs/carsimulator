@@ -349,15 +349,30 @@ trafficSignal(11,11,0);trafficSignal(-11,-11,Math.PI);
 let trafficPhase=0;
 function setSignal(lamps,active){lamps.forEach((m,i)=>{const on=i===active;m.material.color.set(on?[0xff3028,0xffc52f,0x22d36b][i]:0x24292b);m.material.emissive.set(on?[0x8b0800,0x725000,0x006b27][i]:0x000000);});}
 function makeTrafficCar(color,x,z,heading){
- const g=new THREE.Group();g.position.set(x,.3,z);g.rotation.y=heading;scene.add(g);
- const body=new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.4});
- box(g,0,.85,0,1.9,.7,3.8,body,true);box(g,0,1.45,-.15,1.55,.65,1.8,glass);
+ const g=new THREE.Group();g.position.set(x,.06,z);g.rotation.y=heading;scene.add(g);
+ const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.4});
+ box(g,0,.85,0,1.9,.7,3.8,bodyMat,true);box(g,0,1.45,-.15,1.55,.65,1.8,glass);
  for(const xx of [-.9,.9])for(const zz of [-1.2,1.2]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.2,12),black);wh.rotation.z=Math.PI/2;wh.position.set(xx,.4,zz);g.add(wh);}
- return g;
+ const body=new CANNON.Body({mass:1150,material:vehiclePhysicsMaterial,linearDamping:.035,angularDamping:.82});
+ body.addShape(new CANNON.Box(new CANNON.Vec3(1,.82,1.95)));
+ body.position.set(x,.91,z);
+ body.quaternion.setFromEuler(0,heading,0);
+ body.angularFactor.set(0,0,0);
+ body.allowSleep=false;
+ physicsWorld.addBody(body);
+ return {mesh:g,body};
 }
 const traffic=[];
-for(let i=0;i<7;i++)traffic.push({mesh:makeTrafficCar([0x2877b9,0xe5e5e0,0xe5a12b,0x323b47][i%4],-62+(i%2)*124, -250+i*68,Math.PI),z:-250+i*68,dir:1,speed:8+(i%3)*2});
-for(let i=0;i<5;i++)traffic.push({mesh:makeTrafficCar([0x2d8b62,0xeeeeee,0x8b4ca1][i%3],-250+i*70,62,Math.PI/2),z:-250+i*70,dir:1,speed:7+(i%2)*2});
+for(let i=0;i<7;i++){
+ const z=-250+i*68,laneX=-62+(i%2)*124;
+ const vehicle=makeTrafficCar([0x2877b9,0xe5e5e0,0xe5a12b,0x323b47][i%4],laneX,z,Math.PI);
+ traffic.push({...vehicle,z,laneX,axis:'z',speed:8+(i%3)*2});
+}
+for(let i=0;i<5;i++){
+ const x=-250+i*70;
+ const vehicle=makeTrafficCar([0x2d8b62,0xeeeeee,0x8b4ca1][i%3],x,62,-Math.PI/2);
+ traffic.push({...vehicle,z:x,laneZ:62,axis:'x',speed:7+(i%2)*2});
+}
 
 // Pedestrians walk along pavements; each has a head, torso and moving legs.
 const pedestrians=[];
@@ -374,7 +389,14 @@ for(let i=0;i<18;i++){
 }
 
 // Premium sports sedan: exterior bodywork and a complete visible cockpit.
-const car=new THREE.Group();scene.add(car);car.position.set(0,.35,0);
+const car=new THREE.Group();scene.add(car);car.position.set(0,.03,0);
+// The player vehicle is a real dynamic rigid body. Its collider includes the
+// lower wheel envelope so it stays grounded while retaining a stable chassis.
+const carBody=new CANNON.Body({mass:1450,material:vehiclePhysicsMaterial,linearDamping:.055,angularDamping:.82});
+carBody.addShape(new CANNON.Box(new CANNON.Vec3(1.23,.97,2.55)));
+carBody.position.set(0,1.06,0);
+carBody.allowSleep=false;
+physicsWorld.addBody(carBody);
 const paint=new THREE.MeshPhysicalMaterial({
  color:0xf0bd08,metalness:.62,roughness:.19,
  clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.15,
