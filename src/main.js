@@ -18,7 +18,7 @@ camera.position.set(112, 105, 142);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -130,14 +130,14 @@ scene.add(new THREE.HemisphereLight(0xdceeff, 0x52604b, 2.0));
 const sun = new THREE.DirectionalLight(0xfff0d7, 3.1);
 sun.position.set(-100, 180, 75);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left = -125; sun.shadow.camera.right = 125;
 sun.shadow.camera.top = 125; sun.shadow.camera.bottom = -125;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 300;
 sun.shadow.bias = -0.00012;
 sun.shadow.normalBias = 0.025;
-sun.shadow.radius = 5;
-sun.shadow.blurSamples = 12;
+sun.shadow.radius = 3;
+sun.shadow.blurSamples = 8;
 scene.add(sun);
 
 const black = new THREE.MeshStandardMaterial({color:0x171c20,roughness:.72});
