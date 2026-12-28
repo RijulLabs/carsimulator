@@ -898,6 +898,51 @@ for(const x of [-.25,.25]){
   for(let j=0;j<2;j++)box(steeringPivot,x+(x<0?.025:-.025),-.03+j*.035,.075,.025,.018,.012,chrome);
 }
 
+// Batch immutable direct-child meshes in the exterior and cockpit by geometry,
+// material and shadow state. Animated sub-groups (wheels, steering and pedals)
+// are left untouched so their transforms continue to work normally.
+function instanceDirectMeshes(parent,label){
+ const batches=new Map();
+ for(const child of [...parent.children]){
+  if(!child.isMesh||child.children.length||Array.isArray(child.material)||child.material.transparent)continue;
+  child.updateMatrix();
+  const key=[
+   child.geometry.uuid,child.material.uuid,
+   child.castShadow?1:0,child.receiveShadow?1:0,child.renderOrder
+  ].join('|');
+  if(!batches.has(key)){
+   batches.set(key,{
+    geometry:child.geometry,material:child.material,
+    cast:child.castShadow,receive:child.receiveShadow,
+    renderOrder:child.renderOrder,meshes:[]
+   });
+  }
+  batches.get(key).meshes.push(child);
+ }
+ let created=0,instances=0;
+ batches.forEach((batch,key)=>{
+  if(batch.meshes.length<2)return;
+  const meshBatch=new THREE.InstancedMesh(batch.geometry,batch.material,batch.meshes.length);
+  meshBatch.name=label+' batch '+created;
+  meshBatch.castShadow=batch.cast;
+  meshBatch.receiveShadow=batch.receive;
+  meshBatch.renderOrder=batch.renderOrder;
+  batch.meshes.forEach((mesh,index)=>{
+   mesh.updateMatrix();
+   meshBatch.setMatrixAt(index,mesh.matrix);
+   parent.remove(mesh);
+  });
+  meshBatch.instanceMatrix.needsUpdate=true;
+  meshBatch.computeBoundingSphere();
+  parent.add(meshBatch);
+  created++;
+  instances+=batch.meshes.length;
+ });
+ return {batches:created,instances};
+}
+const carExteriorBatchStats=instanceDirectMeshes(carModel,'Car exterior');
+const cockpitBatchStats=instanceDirectMeshes(cabin,'Cockpit static detail');
+
 // Real-time planar reflection on a compact road surface beneath the car.
 // A modest render target keeps the mirror effect practical on lower-end devices.
 const roadReflection = new Reflector(new THREE.PlaneGeometry(9,14), {
