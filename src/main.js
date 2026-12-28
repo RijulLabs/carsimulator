@@ -208,6 +208,8 @@ for(let p=-span;p<=span;p+=block){
 const buildingColors=[0xb7b1a5,0xc8c1b2,0x9daeb2,0xb9a28d,0x8d9a9c,0xd0c9bb,0x9a9990];
 const windowMats=[0x668797,0x7899a6,0x536f7d].map(c=>new THREE.MeshStandardMaterial({color:c,metalness:.22,roughness:.32}));
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b5c,roughness:.95});
+const shopSignMat=new THREE.MeshStandardMaterial({color:0x203d4b,emissive:0x071a22,emissiveIntensity:.35});
+const doorFrameMat=new THREE.MeshStandardMaterial({color:0x555e61,metalness:.35,roughness:.65});
 let buildingIndex=0;
 for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
  if(Math.abs(gx)>4||Math.abs(gz)>4)continue;
@@ -246,6 +248,19 @@ for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
    const wz=z-d/2+(c+.5)*d/sideRows,wy=1.5+r*3;
    box(scene,x+w/2+.012,wy,wz,.045,1.25,.95,winMat);
    box(scene,x-w/2-.012,wy,wz,.045,1.25,.95,winMat);
+  }
+  // Ground-floor entrance, framed glass door and a small storefront sign.
+  box(scene,x,1.48,z+d/2+.075,1.35,2.12,.09,windowMats[1]);
+  box(scene,x-.76,1.48,z+d/2+.09,.12,2.35,.16,doorFrameMat);
+  box(scene,x+.76,1.48,z+d/2+.09,.12,2.35,.16,doorFrameMat);
+  box(scene,x,2.78,z+d/2+.14,2.35,.34,.14,shopSignMat);
+  box(scene,x,2.78,z+d/2+.23,1.55,.055,.025,chrome);
+  if(h>13&&rand()>.55){
+   const balconyY=5.1+Math.floor(rand()*2)*3;
+   box(scene,x,balconyY,z+d/2+.18,w*.72,.1,.55,doorFrameMat);
+   box(scene,x-w*.36,balconyY+.48,z+d/2+.4,.08,.9,.08,chrome);
+   box(scene,x+w*.36,balconyY+.48,z+d/2+.4,.08,.9,.08,chrome);
+   box(scene,x,balconyY+.86,z+d/2+.4,w*.72,.08,.08,chrome);
   }
   buildingIndex++;
  }
@@ -335,7 +350,7 @@ let planeProgress=0,planeLanding=true;
 
 // Traffic signals at the main junction, with alternating green phases.
 const signalHeads=[];
-function trafficSignal(x,z,rot=0){
+function trafficSignal(x,z,rot=0,axis='z'){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
  const poleMat=new THREE.MeshStandardMaterial({color:0x343a3d,metalness:.5});
  const pole=new THREE.Mesh(cylinderGeo,poleMat);pole.position.y=4;pole.scale.set(.12,8,.12);g.add(pole);
@@ -343,9 +358,10 @@ function trafficSignal(x,z,rot=0){
  box(g,0,7.4,0,.75,2.1,.6,black);
  const lamps=[];
  for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),new THREE.MeshStandardMaterial({color:0x333333,emissive:0x000000}));m.position.set(0,8.05-i*.62,.34);g.add(m);lamps.push(m);}
- signalHeads.push(lamps);
+ signalHeads.push({lamps,axis});
 }
-trafficSignal(11,11,0);trafficSignal(-11,-11,Math.PI);
+trafficSignal(11,11,0,'z');trafficSignal(-11,-11,Math.PI,'x');
+trafficSignal(53,53,0,'z');trafficSignal(71,71,Math.PI,'x');
 let trafficPhase=0;
 function setSignal(lamps,active){lamps.forEach((m,i)=>{const on=i===active;m.material.color.set(on?[0xff3028,0xffc52f,0x22d36b][i]:0x24292b);m.material.emissive.set(on?[0x8b0800,0x725000,0x006b27][i]:0x000000);});}
 function makeTrafficCar(color,x,z,heading){
@@ -673,7 +689,7 @@ const lookPoint=new THREE.Vector3(-.12,1.98,-12);
 const wheelSpin=wheelMeshes;
 const controls = document.createElement('div');
 controls.className='drive-ui';
-controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <span>COCKPIT EDITION</span><button id="quality" class="quality">HIGH GRAPHICS: OFF</button></div><div class="drive-status"><span id="gear">P</span><span id="lights">LIGHTS OFF</span><div class="speed-box"><b id="speed">0</b><small>KM/H</small></div></div></div><div class="drive-bottom"><div class="control-cluster"><button data-key="ArrowLeft" class="round">◀</button><button data-key="ArrowRight" class="round">▶</button><button id="cameraMode" class="utility">COCKPIT VIEW</button></div><div class="control-cluster"><button data-key="ArrowDown" class="brake">BRAKE</button><button data-key="ArrowUp" class="accelerate">THROTTLE</button><button id="handbrake" class="utility">HANDBRAKE</button></div></div><div class="drive-help">DRAG MOUSE TO ORBIT · SCROLL TO ZOOM · WASD DRIVE · C COCKPIT · L LIGHTS</div><div class="cockpit-actions"><button id="lightsBtn">LIGHTS</button><button id="hornBtn">HORN</button></div>';
+controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <span>COCKPIT EDITION</span><button id="quality" class="quality">HIGH GRAPHICS: OFF</button></div><div class="drive-status"><span id="gear">P</span><span id="lights">LIGHTS OFF</span><div class="speed-box"><b id="speed">0</b><small>KM/H</small></div></div></div><div class="drive-bottom"><div class="control-cluster"><button data-key="ArrowLeft" class="round">◀</button><button data-key="ArrowRight" class="round">▶</button><button id="cameraMode" class="utility">COCKPIT VIEW</button></div><div class="control-cluster"><button data-key="ArrowDown" class="brake">BRAKE</button><button data-key="ArrowUp" class="accelerate">THROTTLE</button><button id="handbrake" class="utility">HANDBRAKE</button></div></div><div class="drive-help">DRAG MOUSE TO ORBIT · SCROLL TO ZOOM · WASD DRIVE · C COCKPIT · L LIGHTS · R RESET</div><div class="cockpit-actions"><button id="lightsBtn">LIGHTS</button><button id="hornBtn">HORN</button></div>';
 document.body.appendChild(controls);
 const speedReadout=document.querySelector('#speed');
 const gearReadout=document.querySelector('#gear');
@@ -865,11 +881,16 @@ function animate(){
  // AI cars have their own collision bodies and follow marked city lanes.
  traffic.forEach(v=>{
   const b=v.body;
+  const lightPhase=Math.floor(t/12)%2;
   if(v.axis==='z'){
-   b.velocity.z=v.speed;b.velocity.x=THREE.MathUtils.clamp((v.laneX-b.position.x)*.8,-2,2);
+   const stopForRed=v.laneX===62&&lightPhase===1&&b.position.z>43&&b.position.z<55;
+   b.velocity.z=stopForRed?Math.max(0,b.velocity.z-18*dt):Math.min(v.speed,b.velocity.z+5*dt);
+   b.velocity.x=THREE.MathUtils.clamp((v.laneX-b.position.x)*.8,-2,2);
    if(b.position.z>300){b.position.z=-300;b.position.x=v.laneX;}
   }else{
-   b.velocity.x=v.speed;b.velocity.z=THREE.MathUtils.clamp((v.laneZ-b.position.z)*.8,-2,2);
+   const stopForRed=v.laneZ===62&&lightPhase===0&&b.position.x>43&&b.position.x<55;
+   b.velocity.x=stopForRed?Math.max(0,b.velocity.x-18*dt):Math.min(v.speed,b.velocity.x+5*dt);
+   b.velocity.z=THREE.MathUtils.clamp((v.laneZ-b.position.z)*.8,-2,2);
    if(b.position.x>300){b.position.x=-300;b.position.z=v.laneZ;}
   }
  });
@@ -900,7 +921,7 @@ function animate(){
   p.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(p.phase+i*Math.PI)*.55;});
  });
  const phase=Math.floor(t/8)%2;
- signalHeads.forEach(lamps=>setSignal(lamps,phase===0?2:0));
+ signalHeads.forEach(signal=>setSignal(signal.lamps,signal.axis==='z'?(phase===0?2:0):(phase===1?2:0)));
  // Aircraft rolls along the runway, lifts off, loops overhead and returns to land.
  planeProgress=(planeProgress+dt*.035)%1;
  if(planeProgress<.55){
