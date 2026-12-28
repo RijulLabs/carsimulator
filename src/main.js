@@ -902,7 +902,8 @@ function animate(){
  if(velocity>42)carBody.velocity.vsub(playerForward.scale(velocity-42),carBody.velocity);
  if(velocity<-9)carBody.velocity.vsub(playerForward.scale(velocity+9),carBody.velocity);
  velocity=carBody.velocity.dot(playerForward);
- car.position.set(carBody.position.x,carBody.position.y-1.03,carBody.position.z);
+ const visualOriginOffset=carBody.quaternion.vmult(new CANNON.Vec3(0,1.03,0));
+ car.position.set(carBody.position.x-visualOriginOffset.x,carBody.position.y-visualOriginOffset.y,carBody.position.z-visualOriginOffset.z);
  car.quaternion.set(carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w);
  tailLampMat.emissiveIntensity=(reverse||handbrakeOn)?3.2:1.4;
  speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);
