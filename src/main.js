@@ -333,13 +333,45 @@ windowBatches.forEach((instances,materialIndex)=>{
 });
 
 // Trees, bushes and street furniture along pavements and in green spaces.
+// Keep individual tree transforms, but render trunks/crowns as instanced batches.
+const treeInstances=[];
 function tree(x,z,scale=1){
- const group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);scene.add(group);
- const trunk=new THREE.Mesh(cylinderGeo,mats.trunk);trunk.position.y=2;trunk.scale.set(.38,4,.38);trunk.castShadow=true;group.add(trunk);
- addStaticBox(x,2,z,.24,2,.24);
- const crown=new THREE.Mesh(sphereGeo,mats.leaf[Math.floor(rand()*mats.leaf.length)]);
- crown.position.y=5.1;crown.scale.set(2.1,2.6,2.0);crown.castShadow=true;group.add(crown);
+ const leafIndex=Math.floor(rand()*mats.leaf.length);
+ treeInstances.push({x,z,scale,leafIndex});
+ addStaticBox(x,2*scale,z,.24*scale,2*scale,.24*scale);
 }
+function buildTreeInstances(){
+ const dummy=new THREE.Object3D();
+ const trunks=new THREE.InstancedMesh(cylinderGeo,mats.trunk,treeInstances.length);
+ trunks.name='Instanced street tree trunks';
+ trunks.castShadow=true;trunks.receiveShadow=true;
+ treeInstances.forEach((tree,index)=>{
+  dummy.position.set(tree.x,2*tree.scale,tree.z);
+  dummy.scale.set(.38*tree.scale,4*tree.scale,.38*tree.scale);
+  dummy.rotation.set(0,0,0);dummy.updateMatrix();
+  trunks.setMatrixAt(index,dummy.matrix);
+ });
+ trunks.instanceMatrix.needsUpdate=true;
+ trunks.computeBoundingSphere();
+ scene.add(trunks);
+ for(let leafIndex=0;leafIndex<mats.leaf.length;leafIndex++){
+  const selected=treeInstances.filter(tree=>tree.leafIndex===leafIndex);
+  if(!selected.length)continue;
+  const crowns=new THREE.InstancedMesh(sphereGeo,mats.leaf[leafIndex],selected.length);
+  crowns.name='Instanced street tree crowns '+leafIndex;
+  crowns.castShadow=true;crowns.receiveShadow=true;
+  selected.forEach((tree,index)=>{
+   dummy.position.set(tree.x,5.1*tree.scale,tree.z);
+   dummy.scale.set(2.1*tree.scale,2.6*tree.scale,2.0*tree.scale);
+   dummy.rotation.set(0,0,0);dummy.updateMatrix();
+   crowns.setMatrixAt(index,dummy.matrix);
+  });
+  crowns.instanceMatrix.needsUpdate=true;
+  crowns.computeBoundingSphere();
+  scene.add(crowns);
+ }
+}
+
 function streetLamp(x,z,alongX=false){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const pole=new THREE.Mesh(cylinderGeo,new THREE.MeshStandardMaterial({color:0x343b3e,metalness:.65,roughness:.4}));
@@ -371,6 +403,7 @@ for(let road=-span+block;road<=span-block;road+=block){
   }
  }
 }
+buildTreeInstances();
 for(let p=-span+30;p<=span-30;p+=block){
  for(let s of [-1,1]){
   streetLamp(p+s*14, p+8,true);
