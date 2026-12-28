@@ -805,6 +805,27 @@ let cameraMode='third',headlightsOn=false,handbrakeOn=false;
 const headlights=[];
 for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);carModel.add(lamp);carModel.add(lamp.target);headlights.push(lamp);}
 const held=new Set();
+// Local browser-test diagnostics. This is never exposed on the published site.
+if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
+ Object.defineProperty(window,'__CITY_DRIVE_DEBUG__',{
+  configurable:true,
+  value:()=>({
+   heldKeys:Array.from(held),
+   playerPosition:[carBody.position.x,carBody.position.y,carBody.position.z],
+   playerVelocity:[carBody.velocity.x,carBody.velocity.y,carBody.velocity.z],
+   playerQuaternion:[carBody.quaternion.x,carBody.quaternion.y,carBody.quaternion.z,carBody.quaternion.w],
+   wheels:playerVehicle.wheelInfos.map(w=>({
+    inContact:w.isInContact,
+    rayHit:w.raycastResult.hasHit,
+    suspensionLength:w.suspensionLength,
+    engineForce:w.engineForce,
+    brake:w.brake,
+    frictionSlip:w.frictionSlip
+   })),
+   physicsBodies:physicsWorld.bodies.length
+  })
+ });
+}
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='l')toggleLights();if(e.key.toLowerCase()==='r')resetPlayerCar();if(e.key===' ')handbrakeOn=true;held.add(e.key.toLowerCase());held.add(e.key);});
 addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());held.delete(e.key);if(e.key===' ')handbrakeOn=false;});
 addEventListener('blur',()=>{held.clear();handbrakeOn=false;});
