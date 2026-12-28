@@ -150,14 +150,67 @@ for(let i=0;i<18;i++){
  scene.add(hill);
 }
 
-// Slow, subtle camera drift keeps the environment alive without adding UI or gameplay systems.
+// Player car: simple detailed body, cabin, glass, lights and four wheels.
+const car = new THREE.Group();
+scene.add(car);
+car.position.set(0,0.35,0);
+const paint = new THREE.MeshStandardMaterial({color:0xd52d27,metalness:.55,roughness:.28});
+const black = new THREE.MeshStandardMaterial({color:0x171c20,roughness:.72});
+const glass = new THREE.MeshStandardMaterial({color:0x243e4b,metalness:.35,roughness:.2});
+const lampMat = new THREE.MeshStandardMaterial({color:0xfff0c2,emissive:0xffd88a,emissiveIntensity:1.1});
+const tailMat = new THREE.MeshStandardMaterial({color:0xb51e19,emissive:0x5c0905,emissiveIntensity:.6});
+box(car,0,1.05,0,2.35,.72,4.5,paint,true);
+box(car,0,1.72,-.25,1.85,.85,2.25,paint,true);
+box(car,0,1.76,-.25,1.9,.68,2.28,glass);
+for(const x of [-1.05,1.05]) for(const z of [-1.45,1.45]){
+ const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.28,16),black);
+ wheel.rotation.z=Math.PI/2;wheel.position.set(x,.55,z);wheel.castShadow=true;car.add(wheel);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.3,12),new THREE.MeshStandardMaterial({color:0x9da5aa,metalness:.8,roughness:.25}));
+ hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);car.add(hub);
+}
+for(const x of [-.78,.78]){
+ box(car,x,1.12,2.27,.42,.22,.06,lampMat);
+ box(car,x,1.12,-2.27,.42,.22,.06,tailMat);
+}
+box(car,0,.62,0,2.1,.12,3.8,black);
+const controls = document.createElement('div');
+controls.className='drive-ui';
+controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <span>FREE ROAM</span></div><div class="speed-box"><b id="speed">0</b><small>KM/H</small></div></div><div class="drive-bottom"><div class="steer"><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button></div><div class="pedals"><button data-key="ArrowDown" class="brake">BRAKE</button><button data-key="ArrowUp" class="accelerate">DRIVE</button></div></div><div class="drive-help">WASD / ARROW KEYS · DRIVE TO MOVE</div>';
+document.body.appendChild(controls);
+const speedReadout=document.querySelector('#speed');
+const held=new Set();
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();held.add(e.key.toLowerCase());held.add(e.key);});
+addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());held.delete(e.key);});
+addEventListener('blur',()=>held.clear());
+controls.querySelectorAll('button[data-key]').forEach(btn=>{
+ const k=btn.dataset.key;
+ const down=e=>{e.preventDefault();held.add(k);};
+ const up=e=>{e.preventDefault();held.delete(k);};
+ btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);
+ btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
+});
+let velocity=0;
 const clock=new THREE.Clock();
 function animate(){
  requestAnimationFrame(animate);
- const t=clock.getElapsedTime();
- camera.position.x=112+Math.sin(t*.035)*5;
- camera.position.z=142+Math.cos(t*.035)*5;
- camera.lookAt(0,5,0);
+ const dt=Math.min(clock.getDelta(),.04);
+ const forward=held.has('w')||held.has('ArrowUp');
+ const reverse=held.has('s')||held.has('ArrowDown');
+ const left=held.has('a')||held.has('ArrowLeft');
+ const right=held.has('d')||held.has('ArrowRight');
+ if(forward)velocity=Math.min(velocity+22*dt,38);
+ else if(reverse)velocity=Math.max(velocity-34*dt,-12);
+ else velocity*=Math.pow(.94,dt*60);
+ if(Math.abs(velocity)<.12)velocity=0;
+ const steering=(left?1:0)-(right?1:0);
+ if(Math.abs(velocity)>.4)car.rotation.y+=steering*dt*1.55*Math.sign(velocity)*(Math.min(Math.abs(velocity)/9,1));
+ car.position.x-=Math.sin(car.rotation.y)*velocity*dt;
+ car.position.z-=Math.cos(car.rotation.y)*velocity*dt;
+ speedReadout.textContent=Math.round(Math.abs(velocity)*3.6);
+ const behind=new THREE.Vector3(Math.sin(car.rotation.y)*13,8.5,Math.cos(car.rotation.y)*13);
+ const target=car.position.clone().add(behind).add(new THREE.Vector3(0,0,0));
+ camera.position.lerp(target,.09);
+ camera.lookAt(car.position.x,car.position.y+1.2,car.position.z);
  renderer.render(scene,camera);
 }
 animate();
