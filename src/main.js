@@ -300,17 +300,39 @@ for(const x of [-1,1]){
  box(car,x*1.2,.67,.25,.08,.08,2.25,carbon);
  box(car,x*1.19,1.01,-.3,.045,.12,.65,chrome);
 }
-// Wheel assemblies with alloy rims and visible brake discs.
+// High-poly wheel assemblies: dense tire/rim topology, brake hardware and sculpted arches.
 const wheelMeshes=[];
+const brakeDiscMat=new THREE.MeshStandardMaterial({color:0x899196,metalness:.88,roughness:.32});
+const brakeCaliperMat=new THREE.MeshStandardMaterial({color:0xb3261e,metalness:.55,roughness:.3});
+const wheelArchMat=new THREE.MeshStandardMaterial({color:0x0b1013,metalness:.48,roughness:.3});
 for(const x of [-1.12,1.12])for(const z of [-1.55,1.55]){
- const tire=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.3,24),rubber);
- tire.rotation.z=Math.PI/2;tire.position.set(x,.55,z);tire.castShadow=true;car.add(tire);wheelMeshes.push(tire);
- const rim=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.315,24),chrome);rim.rotation.z=Math.PI/2;rim.position.copy(tire.position);car.add(rim);
- const hub=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.33,16),trim);hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);car.add(hub);
- for(let j=0;j<10;j++){
-  const spoke=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,.035),chrome);
-  const angle=j*Math.PI/5;spoke.position.set(x+Math.cos(angle)*.2,.55+Math.sin(angle)*.2,z);car.add(spoke);
+ const tire=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.3,64,2),rubber);
+ tire.rotation.z=Math.PI/2;tire.position.set(x,.55,z);tire.castShadow=true;tire.receiveShadow=true;car.add(tire);wheelMeshes.push(tire);
+ const rim=new THREE.Mesh(new THREE.CylinderGeometry(.335,.335,.322,64,2),chrome);
+ rim.rotation.z=Math.PI/2;rim.position.copy(tire.position);rim.castShadow=true;car.add(rim);
+ const disc=new THREE.Mesh(new THREE.CylinderGeometry(.255,.255,.326,48,2),brakeDiscMat);
+ disc.rotation.z=Math.PI/2;disc.position.copy(tire.position);car.add(disc);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.34,32),trim);
+ hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);car.add(hub);
+ for(let j=0;j<12;j++){
+  const angle=j*Math.PI/6;
+  const spoke=new THREE.Mesh(new THREE.BoxGeometry(.052,.245,.045),chrome);
+  spoke.position.set(x+Math.cos(angle)*.19,.55+Math.sin(angle)*.19,z);
+  spoke.rotation.x=0;spoke.rotation.z=angle-Math.PI/2;car.add(spoke);
+  const lug=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),chrome);
+  lug.position.set(x+Math.cos(angle)*.125,.55+Math.sin(angle)*.125,z+(x>0?.18:-.18));car.add(lug);
  }
+ const caliper=new THREE.Mesh(new THREE.BoxGeometry(.11,.2,.13),brakeCaliperMat);
+ caliper.position.set(x+ (x>0?.19:-.19),.72,z-.16);car.add(caliper);
+ // Smooth tubular arch trim follows the upper wheel opening.
+ const archPoints=[];
+ for(let j=0;j<=32;j++){
+  const a=Math.PI-j*Math.PI/32;
+  archPoints.push(new THREE.Vector3(x*1.01,.55+Math.sin(a)*.555,z+Math.cos(a)*.555));
+ }
+ const archCurve=new THREE.CatmullRomCurve3(archPoints);
+ const arch=new THREE.Mesh(new THREE.TubeGeometry(archCurve,64,.035,10,false),wheelArchMat);
+ arch.castShadow=true;car.add(arch);
 }
 // Cockpit shell: seats, headrests, center console, dashboard and windshield frame.
 const cabin=new THREE.Group();car.add(cabin);
