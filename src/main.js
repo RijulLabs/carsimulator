@@ -298,10 +298,27 @@ function streetLamp(x,z,alongX=false){
  const lamp=new THREE.Mesh(sphereGeo,new THREE.MeshStandardMaterial({color:0xffedc2,emissive:0xffd98b,emissiveIntensity:.35}));
  lamp.position.set(alongX?-1.2:0,6.1,alongX?0:-1.2);lamp.scale.set(.28,.13,.28);g.add(lamp);
 }
-for(let p=-span+20;p<=span-20;p+=27){
- for(let q=-span+20;q<=span-20;q+=block){
-  if(rand()>.28)tree(p+(rand()-.5)*4,q+(rand()-.5)*5,.8+rand()*.45);
-  if(rand()>.32)tree(q+(rand()-.5)*5,p+(rand()-.5)*4,.8+rand()*.4);
+// Plant trees at controlled sidewalk positions, halfway between junctions.
+const roadsideBlockCenters=[];
+let roadsideIndex=0;
+for(let start=-span;start<span;start+=block,roadsideIndex++){
+ if(roadsideIndex%2===0)roadsideBlockCenters.push(start+block/2);
+}
+for(let road=-span+block;road<=span-block;road+=block){
+ for(const side of [-1,1]){
+  for(const along of roadsideBlockCenters){
+   const x=road+side*11.1,z=along;
+   const airportClearance=x>130&&x<315&&z>155&&z<270;
+   const hospitalClearance=Math.abs(x+93)<17&&Math.abs(z-31)<15;
+   const policeClearance=Math.abs(x-155)<16&&Math.abs(z-31)<14;
+   if(!airportClearance&&!hospitalClearance&&!policeClearance)tree(x,z,.9+rand()*.18);
+
+   const hx=along,hz=road+side*11.1;
+   const horizontalAirportClearance=hx>130&&hx<315&&hz>155&&hz<270;
+   const horizontalHospitalClearance=Math.abs(hx+93)<17&&Math.abs(hz-31)<15;
+   const horizontalPoliceClearance=Math.abs(hx-155)<16&&Math.abs(hz-31)<14;
+   if(!horizontalAirportClearance&&!horizontalHospitalClearance&&!horizontalPoliceClearance)tree(hx,hz,.9+rand()*.18);
+  }
  }
 }
 for(let p=-span+30;p<=span-30;p+=block){
