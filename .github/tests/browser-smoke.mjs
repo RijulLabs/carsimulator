@@ -109,22 +109,8 @@ try {
     throw new Error(`Vehicle reset did not return to rest: ${JSON.stringify(reset)}`);
   }
 
-  // Canvas screenshots can time out on software WebGL runners. Keep capture
-  // optional so it cannot turn successful startup and control checks into a
-  // false failure; the error is still retained in the test report.
-  fs.mkdirSync('artifacts', { recursive: true });
-  let screenshotSaved = false;
-  let screenshotError = null;
-  try {
-    await page.locator('#world canvas').screenshot({
-      path: 'artifacts/city-drive-smoke.png',
-      timeout: 8000,
-      animations: 'disabled',
-    });
-    screenshotSaved = true;
-  } catch (error) {
-    screenshotError = error.message;
-  }
+  const screenshotSaved = false;
+  const screenshotError = 'Skipped in the smoke test: software WebGL capture is unstable on the CI runner.';
 
   console.log(JSON.stringify({
     initial,
