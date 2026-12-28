@@ -244,10 +244,10 @@ for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
   const h=floors*(2.8+rand()*.35);
   const base=buildingColors[Math.floor(rand()*buildingColors.length)];
   const wall=new THREE.MeshStandardMaterial({color:base,roughness:.88});
-  box(scene,x,h/2+.35,z,w,h,d,wall,true);
-  addStaticBox(x,h/2+.35,z,w/2,h/2,d/2);
+  box(scene,x,h/2,z,w,h,d,wall,true);
+  addStaticBox(x,h/2,z,w/2,h/2,d/2);
   // Flat roof and small rooftop plant/equipment.
-  box(scene,x,h+.43,z,w+.15,.42,d+.15,roofMat);
+  box(scene,x,h+.21,z,w+.15,.42,d+.15,roofMat);
   if(rand()>.35)box(scene,x+(rand()-.5)*w*.45,h+.97,z+(rand()-.5)*d*.4,2.2,1.1,2.2,roofMat);
   // Repeated windows on all four visible faces.
   const winMat=windowMats[Math.floor(rand()*windowMats.length)];
