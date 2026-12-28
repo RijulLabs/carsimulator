@@ -155,8 +155,41 @@ const mats = {
 const boxGeo = new THREE.BoxGeometry(1,1,1);
 const cylinderGeo = new THREE.CylinderGeometry(1,1,1,9);
 const sphereGeo = new THREE.SphereGeometry(1,10,8);
+// Static scene-level boxes are collected and rendered as InstancedMeshes.
+// Dynamic groups (car, traffic, cockpit, airport and signals) keep normal meshes.
+const staticSceneBoxBatches=new Map();
 function box(parent, x,y,z,w,h,d,material,cast=false){
+ if(parent===scene&&material?.isMaterial){
+  const key=material.uuid+(cast?':cast':':static');
+  let batch=staticSceneBoxBatches.get(key);
+  if(!batch){
+   batch={material,cast,items:[]};
+   staticSceneBoxBatches.set(key,batch);
+  }
+  batch.items.push({x,y,z,w,h,d});
+  return null;
+ }
  const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;
+}
+function buildStaticSceneBoxBatches(){
+ const dummy=new THREE.Object3D();
+ staticSceneBoxBatches.forEach((batch,key)=>{
+  if(!batch.items.length)return;
+  const instances=new THREE.InstancedMesh(boxGeo,batch.material,batch.items.length);
+  instances.name='Instanced static scene boxes '+key;
+  instances.castShadow=batch.cast;
+  instances.receiveShadow=true;
+  batch.items.forEach((item,index)=>{
+   dummy.position.set(item.x,item.y,item.z);
+   dummy.scale.set(item.w,item.h,item.d);
+   dummy.rotation.set(0,0,0);
+   dummy.updateMatrix();
+   instances.setMatrixAt(index,dummy.matrix);
+  });
+  instances.instanceMatrix.needsUpdate=true;
+  instances.computeBoundingSphere();
+  scene.add(instances);
+ });
 }
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;}}
 const rand=seeded(92173);
@@ -229,8 +262,10 @@ scene.add(laneMarkings);
 
 // Building blocks: varied heights, silhouettes, facades and rooftop details.
 const buildingColors=[0xb7b1a5,0xc8c1b2,0x9daeb2,0xb9a28d,0x8d9a9c,0xd0c9bb,0x9a9990];
+const buildingWallMaterials=buildingColors.map(color=>new THREE.MeshStandardMaterial({color,roughness:.88}));
 const windowMats=[0x668797,0x7899a6,0x536f7d].map(c=>new THREE.MeshStandardMaterial({color:c,metalness:.22,roughness:.32}));
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b5c,roughness:.95});
+const parkMat=new THREE.MeshStandardMaterial({color:0x789568,roughness:1});
 const shopSignMat=new THREE.MeshStandardMaterial({color:0x203d4b,emissive:0x071a22,emissiveIntensity:.35});
 const doorFrameMat=new THREE.MeshStandardMaterial({color:0x555e61,metalness:.35,roughness:.65});
 // Batch repeated facade windows into instanced meshes to reduce draw calls.
@@ -251,7 +286,6 @@ for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
  // Courtyards fit inside the safe margins between sidewalks.
  const park=(Math.abs(gx*7+gz*3)%8===0);
  if(park){
-  const parkMat=new THREE.MeshStandardMaterial({color:0x789568,roughness:1});
   box(scene,cx,.18,cz,34,.25,34,parkMat);
   addStaticBox(cx,.18,cz,17,.125,17);
   continue;
@@ -270,8 +304,7 @@ for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
   const x=cx+ox+(rand()-.5),z=cz+oz+(rand()-.5);
   const floors=2+Math.floor(Math.pow(rand(),1.7)*13);
   const h=floors*(2.8+rand()*.35);
-  const base=buildingColors[Math.floor(rand()*buildingColors.length)];
-  const wall=new THREE.MeshStandardMaterial({color:base,roughness:.88});
+  const wall=buildingWallMaterials[Math.floor(rand()*buildingWallMaterials.length)];
   box(scene,x,h/2,z,w,h,d,wall,true);
   addStaticBox(x,h/2,z,w/2,h/2,d/2);
   // Flat roof and small rooftop plant/equipment.
@@ -1029,6 +1062,9 @@ normal=normalize(abs(noiseDet)*normal-noiseGradient*uSurfaceNoiseStrength*1.8);`
  material.customProgramCacheKey=()=> 'maviyo-procedural-noise-normal-roughness-v4-'+strength.toFixed(4);
  material.needsUpdate=true;
 }
+// Finalize all queued static city boxes before compiling procedural materials.
+buildStaticSceneBoxBatches();
+
 const noisyMaterials=new Set();
 scene.traverse(object=>{
  if(!object.isMesh) return;
