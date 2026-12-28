@@ -2,6 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
+import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
 
 const mount = document.querySelector('#world');
 const scene = new THREE.Scene();
@@ -22,6 +23,15 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 mount.appendChild(renderer.domElement);
+
+// A studio-style environment gives clearcoat a real reflection source,
+// so the lacquer layer reads as glossy paint instead of only a numeric setting.
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const studioEnvironment = new RoomEnvironment();
+scene.environment = pmremGenerator.fromScene(studioEnvironment,0.04).texture;
+scene.environmentIntensity = 0.72;
+studioEnvironment.dispose();
+pmremGenerator.dispose();
 
 // Screen-space ambient occlusion adds contact shading in corners, under the car,
 // around wheels, between building details and where objects meet the ground.
@@ -251,7 +261,11 @@ for(let i=0;i<18;i++){
 
 // Premium sports sedan: exterior bodywork and a complete visible cockpit.
 const car=new THREE.Group();scene.add(car);car.position.set(0,.35,0);
-const paint=new THREE.MeshPhysicalMaterial({color:0xf0bd08,metalness:.68,roughness:.2,clearcoat:1,clearcoatRoughness:.08});
+const paint=new THREE.MeshPhysicalMaterial({
+ color:0xf0bd08,metalness:.62,roughness:.19,
+ clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.15,
+ specularIntensity:1,specularColor:0xffffff
+});
 const trim=new THREE.MeshStandardMaterial({color:0x101519,metalness:.65,roughness:.3});
 const rubber=new THREE.MeshStandardMaterial({color:0x101214,roughness:.92});
 const chrome=new THREE.MeshStandardMaterial({color:0xb9c4c9,metalness:.9,roughness:.18});
