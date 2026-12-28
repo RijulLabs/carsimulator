@@ -406,13 +406,41 @@ function buildTreeInstances(){
  }
 }
 
+// Queue streetlights into three shared batches: pole, arm and emissive bulb.
+const streetLampData=[];
 function streetLamp(x,z,alongX=false){
- const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const pole=new THREE.Mesh(cylinderGeo,new THREE.MeshStandardMaterial({color:0x343b3e,metalness:.65,roughness:.4}));
- pole.position.y=3.2;pole.scale.set(.09,6.4,.09);g.add(pole);
- const arm=box(g,alongX?-.65:0,6.25,alongX?0:-.65,alongX?1.4:.09,.09,alongX?.09:1.4,new THREE.MeshStandardMaterial({color:0x343b3e,metalness:.6}));
- const lamp=new THREE.Mesh(sphereGeo,new THREE.MeshStandardMaterial({color:0xffedc2,emissive:0xffd98b,emissiveIntensity:.35}));
- lamp.position.set(alongX?-1.2:0,6.1,alongX?0:-1.2);lamp.scale.set(.28,.13,.28);g.add(lamp);
+ streetLampData.push({x,z,alongX});
+}
+function buildStreetLampInstances(){
+ if(!streetLampData.length)return;
+ const poleMat=new THREE.MeshStandardMaterial({color:0x343b3e,metalness:.65,roughness:.4});
+ const armMat=new THREE.MeshStandardMaterial({color:0x343b3e,metalness:.6});
+ const lampMat=new THREE.MeshStandardMaterial({color:0xffedc2,emissive:0xffd98b,emissiveIntensity:.35});
+ const dummy=new THREE.Object3D();
+ const poles=new THREE.InstancedMesh(cylinderGeo,poleMat,streetLampData.length);
+ const arms=new THREE.InstancedMesh(boxGeo,armMat,streetLampData.length);
+ const bulbs=new THREE.InstancedMesh(sphereGeo,lampMat,streetLampData.length);
+ poles.name='Instanced streetlight poles';arms.name='Instanced streetlight arms';bulbs.name='Instanced streetlight bulbs';
+ poles.castShadow=true;arms.castShadow=true;bulbs.castShadow=false;
+ poles.receiveShadow=true;arms.receiveShadow=true;bulbs.receiveShadow=false;
+ streetLampData.forEach((lamp,index)=>{
+  dummy.position.set(lamp.x,3.2,lamp.z);
+  dummy.scale.set(.09,6.4,.09);dummy.rotation.set(0,0,0);dummy.updateMatrix();
+  poles.setMatrixAt(index,dummy.matrix);
+
+  dummy.position.set(lamp.x+(lamp.alongX?-.65:0),6.25,lamp.z+(lamp.alongX?0:-.65));
+  dummy.scale.set(lamp.alongX?1.4:.09,.09,lamp.alongX?.09:1.4);
+  dummy.updateMatrix();arms.setMatrixAt(index,dummy.matrix);
+
+  dummy.position.set(lamp.x+(lamp.alongX?-1.2:0),6.1,lamp.z+(lamp.alongX?0:-1.2));
+  dummy.scale.set(.28,.13,.28);
+  dummy.updateMatrix();bulbs.setMatrixAt(index,dummy.matrix);
+ });
+ for(const batch of [poles,arms,bulbs]){
+  batch.instanceMatrix.needsUpdate=true;
+  batch.computeBoundingSphere();
+  scene.add(batch);
+ }
 }
 // Plant trees at controlled sidewalk positions, halfway between junctions.
 const roadsideBlockCenters=[];
@@ -444,6 +472,7 @@ for(let p=-span+30;p<=span-30;p+=block){
   streetLamp(p+8,p+s*14,false);
  }
 }
+buildStreetLampInstances();
 
 // A few distant low hills give the skyline a natural horizon.
 const hillMat=new THREE.MeshStandardMaterial({color:0x718c78,roughness:1});
