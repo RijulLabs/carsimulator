@@ -336,6 +336,104 @@ for(const x of [-.91,.91]){
  box(car,x,1.83,1.0,.1,.85,.12,paint);
  box(car,x,2.12,-.35,.1,.16,2.55,paint);
 }
+// High-detail cabin finish: layered dashboard, vents, trim, controls and glazing.
+const softTouch=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.88});
+const brushedMetal=new THREE.MeshStandardMaterial({color:0x778187,metalness:.82,roughness:.28});
+const buttonMat=new THREE.MeshStandardMaterial({color:0x080d11,metalness:.25,roughness:.35});
+const amberDisplay=new THREE.MeshStandardMaterial({color:0x152a31,emissive:0x0b4655,emissiveIntensity:1.1});
+const stitchMat=new THREE.MeshStandardMaterial({color:0xb45c4d,roughness:.9});
+// Sculpted dashboard upper pad and passenger-side trim.
+box(cabin,0,2.04,-1.55,1.98,.12,.46,softTouch);
+box(cabin,.48,1.91,-1.305,.78,.035,.025,brushedMetal);
+for(const x of [-.82,-.32,.32,.82]){
+  box(cabin,x,1.83,-1.265,.24,.09,.045,buttonMat);
+  box(cabin,x,1.84,-1.237,.1,.018,.012,brushedMetal);
+}
+// Air vents with individual horizontal vanes.
+for(const x of [-.86,-.28,.28,.86]){
+  box(cabin,x,1.91,-1.275,.27,.13,.045,trim);
+  for(let j=0;j<4;j++)box(cabin,x,1.875+j*.022,-1.245,.22,.009,.012,brushedMetal);
+}
+// Center stack, climate dials, hazard switch and tactile media buttons.
+box(cabin,.12,1.54,-1.36,.55,.48,.11,softTouch);
+box(cabin,.12,1.68,-1.295,.42,.19,.025,amberDisplay);
+for(const x of [-.02,.24]){
+  const dial=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.035,20),brushedMetal);
+  dial.rotation.x=Math.PI/2;dial.position.set(x,1.43,-1.285);cabin.add(dial);
+  const dialFace=new THREE.Mesh(new THREE.CircleGeometry(.047,20),buttonMat);
+  dialFace.position.set(x,1.43,-1.26);cabin.add(dialFace);
+}
+const hazard=box(cabin,.12,1.79,-1.27,.11,.07,.035,new THREE.MeshStandardMaterial({color:0x8e211c,emissive:0x4a0805}));
+hazard.rotation.z=Math.PI/4;
+// Detailed instrument cluster with bezel rings, ticks and separate needles.
+for(const x of [-.77,-.37]){
+  const bezel=new THREE.Mesh(new THREE.TorusGeometry(.145,.018,8,32),brushedMetal);
+  bezel.position.set(x,1.96,-1.135);cabin.add(bezel);
+  for(let i=0;i<9;i++){
+    const a=(i/8)*Math.PI*1.55-Math.PI*.78;
+    const tick=box(cabin,x+Math.cos(a)*.112,1.96+Math.sin(a)*.112,-1.125,.012,.025,.012,chrome);
+    tick.rotation.z=-a;
+  }
+}
+// Dashboard stitching and leather seams.
+for(let i=0;i<24;i++)box(cabin,-.88+i*.076,2.105,-1.36,.035,.008,.012,stitchMat);
+for(const x of [-.91,.91]){
+  // Door armrests, window switches and brushed door pulls.
+  box(cabin,x*.98,1.52,-.02,.12,.12,.82,softTouch);
+  for(let j=0;j<3;j++)box(cabin,x*.99,1.59,-.25+j*.13,.035,.025,.075,buttonMat);
+  box(cabin,x*.99,1.69,-.32,.045,.035,.24,brushedMetal);
+}
+// Side glazing, roof lining, sun visors and rear-view mirror.
+for(const x of [-.94,.94]){
+  const sideWindow=box(car,x,1.91,-.28,.025,.57,1.55,windowGlass);
+  sideWindow.material=windowGlass;
+  box(cabin,x*.78,2.12,-1.27,.28,.07,.34,leather);
+}
+box(cabin,0,2.13,-1.28,.38,.07,.16,leather);
+box(cabin,0,2.19,-1.48,.34,.09,.08,trim);
+box(cabin,0,2.12,-1.54,.31,.045,.06,chrome);
+// Seat bolsters, headrest seams and seat-belt hardware.
+for(const x of [-.52,.52]){
+  box(cabin,x-.27,1.88,.12,.09,.75,.28,leather);
+  box(cabin,x+.27,1.88,.12,.09,.75,.28,leather);
+  for(let j=0;j<5;j++)box(cabin,x-.22+j*.11,2.34,.055,.012,.18,.012,stitchMat);
+  const belt=new THREE.Mesh(new THREE.BoxGeometry(.045,.9,.035),new THREE.MeshStandardMaterial({color:0x30383d,roughness:1}));
+  belt.position.set(x<0?-.79:.79,1.85,.42);belt.rotation.z=x<0?-.28:.28;cabin.add(belt);
+}
+// Realistic mirror housings with reflective-looking blue glass.
+for(const x of [-1.28,1.28]){
+  const mirrorArm=box(car,x*.86,1.72,-1.05,.24,.055,.12,trim);
+  const mirrorCase=box(car,x,1.83,-1.06,.34,.2,.43,paint,true);
+  box(car,x,1.84,-.835,.27,.13,.025,glass);
+}
+// Windscreen wipers and washer nozzles at the cowl.
+for(const x of [-.48,.48]){
+  const wiper=box(car,x,1.49,-1.79,.025,.025,.62,trim);
+  wiper.rotation.y=x<0?-.16:.16;
+  box(car,x,1.51,-2.05,.045,.025,.08,chrome);
+}
+// Footwell carpet, dead pedal and textured pedal faces.
+box(cabin,0,.91,-.91,1.25,.08,.5,new THREE.MeshStandardMaterial({color:0x111518,roughness:1}));
+box(pedals,-.39,.13,.02,.15,.37,.09,trim);
+for(const pedal of [brakePedal,gasPedal]){
+  for(let j=0;j<3;j++)box(pedals,pedal.position.x,.12+j*.07,.05,.09,.018,.012,trim);
+}
+// Console stitching, rotary controller and cup-holder metallic rims.
+for(let i=0;i<8;i++)box(cabin,.42,1.56,.0+i*.07,.36,.009,.012,stitchMat);
+const controller=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.045,24),brushedMetal);
+controller.position.set(.42,1.61,.43);cabin.add(controller);
+const controllerFace=new THREE.Mesh(new THREE.CircleGeometry(.075,24),trim);
+controllerFace.rotation.x=-Math.PI/2;controllerFace.position.set(.42,1.635,.43);cabin.add(controllerFace);
+for(const x of [.2,.62]){
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.095,.012,8,24),chrome);
+  rim.rotation.x=Math.PI/2;rim.position.set(x,1.625,.15);cabin.add(rim);
+}
+// Steering-wheel thumb grips and multifunction buttons.
+for(const x of [-.25,.25]){
+  box(steeringPivot,x,-.03,.035,.12,.09,.065,trim);
+  for(let j=0;j<2;j++)box(steeringPivot,x+(x<0?.025:-.025),-.03+j*.035,.075,.025,.018,.012,chrome);
+}
+
 // Camera anchors: driver eye point and a chase camera point.
 const eyePoint=new THREE.Vector3(-.12,2.0,-.62);
 const lookPoint=new THREE.Vector3(-.12,1.98,-12);
