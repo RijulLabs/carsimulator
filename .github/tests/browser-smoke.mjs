@@ -108,6 +108,7 @@ try {
   const reset = await page.evaluate(() => ({
     speed: Number(document.querySelector('#speed')?.textContent ?? 0),
     gear: document.querySelector('#gear')?.textContent?.trim(),
+    physics: window.__CITY_DRIVE_DEBUG__?.() ?? null,
   }));
   if (reset.gear !== 'P' || reset.speed > 3) {
     throw new Error(`Vehicle reset did not return to rest: ${JSON.stringify(reset)}`);
