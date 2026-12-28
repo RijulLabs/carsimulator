@@ -84,6 +84,9 @@ try {
   if (trafficStats?.trafficVehicles !== 12 || trafficStats?.trafficVisualBatches !== 9) {
     throw new Error(`AI traffic instancing setup failed: ${JSON.stringify(trafficStats)}`);
   }
+  if (trafficStats?.pedestrians !== 18 || trafficStats?.pedestrianBatches !== 6) {
+    throw new Error(`Pedestrian instancing setup failed: ${JSON.stringify(trafficStats)}`);
+  }
 
   await page.keyboard.down('w');
   await page.waitForTimeout(2500);
@@ -172,6 +175,10 @@ try {
   console.log(JSON.stringify({
     initial,
     trafficStats,
+    pedestrianStats: {
+      pedestrians: trafficStats.pedestrians,
+      batches: trafficStats.pedestrianBatches,
+    },
     frameSample,
     measuredFps,
     driven,
