@@ -545,10 +545,7 @@ trafficSignal(53,53,0,'z');trafficSignal(71,71,Math.PI,'x');
 let trafficPhase=0;
 function setSignal(lamps,active){lamps.forEach((m,i)=>{const on=i===active;m.material.color.set(on?[0xff3028,0xffc52f,0x22d36b][i]:0x24292b);m.material.emissive.set(on?[0x8b0800,0x725000,0x006b27][i]:0x000000);});}
 function makeTrafficCar(color,x,z,heading){
- const g=new THREE.Group();g.position.set(x,.06,z);g.rotation.y=heading;scene.add(g);
- const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.4});
- box(g,0,.85,0,1.9,.7,3.8,bodyMat,true);box(g,0,1.45,-.15,1.55,.65,1.8,glass);
- for(const xx of [-.9,.9])for(const zz of [-1.2,1.2]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.2,12),black);wh.rotation.z=Math.PI/2;wh.position.set(xx,.4,zz);g.add(wh);}
+ // AI vehicles keep individual Cannon rigid bodies; only their rendering is batched.
  const body=new CANNON.Body({mass:1150,material:vehiclePhysicsMaterial,linearDamping:.035,angularDamping:.82});
  body.addShape(new CANNON.Box(new CANNON.Vec3(1,.82,1.95)));
  body.position.set(x,.91,z);
@@ -556,7 +553,7 @@ function makeTrafficCar(color,x,z,heading){
  body.angularFactor.set(0,0,0);
  body.allowSleep=false;
  physicsWorld.addBody(body);
- return {mesh:g,body};
+ return {body,color};
 }
 const traffic=[];
 for(let i=0;i<7;i++){
@@ -568,6 +565,84 @@ for(let i=0;i<5;i++){
  const x=-250+i*70;
  const vehicle=makeTrafficCar([0x2d8b62,0xeeeeee,0x8b4ca1][i%3],x,62,-Math.PI/2);
  traffic.push({...vehicle,z:x,laneZ:62,axis:'x',speed:7+(i%2)*2});
+}
+
+// Render each AI vehicle from independently updated InstancedMeshes. This keeps
+// all 12 rigid bodies/colliders while reducing repeated body/window/wheel draws.
+const trafficBodyBatches=new Map();
+const trafficBodyInstanceByVehicle=new Map();
+const trafficGlassBatch=new THREE.InstancedMesh(boxGeo,glass,traffic.length);
+const trafficWheelGeometry=new THREE.CylinderGeometry(.36,.36,.2,12);
+const trafficWheelBatch=new THREE.InstancedMesh(trafficWheelGeometry,black,traffic.length*4);
+trafficGlassBatch.name='Instanced AI traffic windows';
+trafficWheelBatch.name='Instanced AI traffic wheels';
+trafficGlassBatch.castShadow=false;
+trafficGlassBatch.receiveShadow=true;
+trafficWheelBatch.castShadow=true;
+trafficWheelBatch.receiveShadow=true;
+const trafficVisualDummy=new THREE.Object3D();
+traffic.forEach((vehicle,vehicleIndex)=>{
+ const colorKey=String(vehicle.color);
+ if(!trafficBodyBatches.has(colorKey)){
+  const material=new THREE.MeshStandardMaterial({color:vehicle.color,metalness:.35,roughness:.4});
+  const mesh=new THREE.InstancedMesh(boxGeo,material,traffic.filter(v=>v.color===vehicle.color).length);
+  mesh.name='Instanced AI traffic body '+colorKey;
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  scene.add(mesh);
+  trafficBodyBatches.set(colorKey,{mesh,nextIndex:0});
+ }
+ const batch=trafficBodyBatches.get(colorKey);
+ vehicle.bodyBatchMesh=batch.mesh;
+ vehicle.bodyBatchIndex=batch.nextIndex++;
+ vehicle.glassBatchIndex=vehicleIndex;
+ vehicle.wheelBatchStart=vehicleIndex*4;
+});
+for(const batch of trafficBodyBatches.values())batch.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+trafficGlassBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+trafficWheelBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(trafficGlassBatch,trafficWheelBatch);
+const trafficBodyBatchCount=trafficBodyBatches.size+2;
+
+function updateTrafficVisuals(){
+ const up=new THREE.Vector3();
+ const bodyOffset=new THREE.Vector3(0,.85,0);
+ const glassOffset=new THREE.Vector3(0,1.45,-.15);
+ const wheelOffsets=[
+  new THREE.Vector3(-.9,.4,-1.2),
+  new THREE.Vector3(.9,.4,-1.2),
+  new THREE.Vector3(-.9,.4,1.2),
+  new THREE.Vector3(.9,.4,1.2)
+ ];
+ const wheelLocalRotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2));
+ for(const vehicle of traffic){
+  const body=vehicle.body;
+  const position=new THREE.Vector3(body.position.x,body.position.y,body.position.z);
+  const rotation=new THREE.Quaternion(body.quaternion.x,body.quaternion.y,body.quaternion.z,body.quaternion.w);
+
+  trafficVisualDummy.position.copy(position).add(up.copy(bodyOffset).applyQuaternion(rotation));
+  trafficVisualDummy.quaternion.copy(rotation);
+  trafficVisualDummy.scale.set(1.9,.7,3.8);
+  trafficVisualDummy.updateMatrix();
+  vehicle.bodyBatchMesh.setMatrixAt(vehicle.bodyBatchIndex,trafficVisualDummy.matrix);
+
+  trafficVisualDummy.position.copy(position).add(up.copy(glassOffset).applyQuaternion(rotation));
+  trafficVisualDummy.quaternion.copy(rotation);
+  trafficVisualDummy.scale.set(1.55,.65,1.8);
+  trafficVisualDummy.updateMatrix();
+  trafficGlassBatch.setMatrixAt(vehicle.glassBatchIndex,trafficVisualDummy.matrix);
+
+  for(let wheel=0;wheel<4;wheel++){
+   trafficVisualDummy.position.copy(position).add(up.copy(wheelOffsets[wheel]).applyQuaternion(rotation));
+   trafficVisualDummy.quaternion.copy(rotation).multiply(wheelLocalRotation);
+   trafficVisualDummy.scale.set(1,1,1);
+   trafficVisualDummy.updateMatrix();
+   trafficWheelBatch.setMatrixAt(vehicle.wheelBatchStart+wheel,trafficVisualDummy.matrix);
+  }
+ }
+ for(const batch of trafficBodyBatches.values())batch.mesh.instanceMatrix.needsUpdate=true;
+ trafficGlassBatch.instanceMatrix.needsUpdate=true;
+ trafficWheelBatch.instanceMatrix.needsUpdate=true;
 }
 
 // Pedestrians walk along pavements; each has a head, torso and moving legs.
@@ -992,7 +1067,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    renderFrameCount,
    lastSimulationDelta,
    renderStats:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
-   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0),carExterior:carExteriorBatchStats,cockpit:cockpitBatchStats},
+   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0),carExterior:carExteriorBatchStats,cockpit:cockpitBatchStats,trafficVehicles:traffic.length,trafficVisualBatches:trafficBodyBatchCount},
    graphics:{highQuality,shadows:renderer.shadowMap.enabled,proceduralNoise:highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
    physicsBodies:physicsWorld.bodies.length
   })
@@ -1291,10 +1366,7 @@ function animate(){
  gearReadout.textContent=Math.abs(velocity)<.2?'P':velocity>0?'D':'R';
  steeringPivot.rotation.z=THREE.MathUtils.damp(steeringPivot.rotation.z,-steerAngle*1.45,8,dt);
  brakePedal.position.y=reverse?.04:.12;gasPedal.position.y=forward?.04:.12;
- traffic.forEach(v=>{
-  v.mesh.position.set(v.body.position.x,v.body.position.y-.85,v.body.position.z);
-  v.mesh.quaternion.set(v.body.quaternion.x,v.body.quaternion.y,v.body.quaternion.z,v.body.quaternion.w);
- });
+ updateTrafficVisuals();
  // Pedestrian strolling animation.
  pedestrians.forEach(p=>{
   p.phase+=dt*5;
