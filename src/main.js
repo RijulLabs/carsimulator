@@ -1,4 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
+import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
 
 const mount = document.querySelector('#world');
 const scene = new THREE.Scene();
@@ -19,6 +22,16 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 mount.appendChild(renderer.domElement);
+
+// Screen-space ambient occlusion adds contact shading in corners, under the car,
+// around wheels, between building details and where objects meet the ground.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const ssaoPass = new SSAOPass(scene,camera,innerWidth,innerHeight);
+ssaoPass.kernelRadius = 7;
+ssaoPass.minDistance = 0.001;
+ssaoPass.maxDistance = 0.12;
+composer.addPass(ssaoPass);
 
 scene.add(new THREE.HemisphereLight(0xdceeff, 0x52604b, 2.0));
 const sun = new THREE.DirectionalLight(0xfff0d7, 3.1);
@@ -652,6 +665,8 @@ document.querySelector('#quality').addEventListener('click',()=>{
  sun.shadow.radius=highQuality?7:5;
  sun.shadow.blurSamples=highQuality?16:12;
  sun.shadow.needsUpdate=true;
+ ssaoPass.kernelRadius=highQuality?10:6.5;
+ ssaoPass.maxDistance=highQuality?.16:.11;
  scene.fog.density=highQuality?.0017:.0022;
  document.querySelector('#quality').textContent='HIGH GRAPHICS: '+(highQuality?'ON':'OFF');
 });
@@ -720,11 +735,12 @@ function animate(){
   camera.lookAt(car.position.x,car.position.y+1.05,car.position.z);camera.fov=48;
  }
  camera.updateProjectionMatrix();
- renderer.render(scene,camera);
+ composer.render();
 }
 animate();
 addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+ renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?2:1.25));
+ composer.setSize(innerWidth,innerHeight);
 });
