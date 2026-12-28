@@ -160,7 +160,7 @@ try {
     throw new Error(`Building collision probe failed: ${JSON.stringify(collisionResults)}`);
   }
   if (!collisionResults?.traffic?.collisionEvent ||
-      !collisionResults.traffic.trafficMoved) {
+      !collisionResults.traffic.trafficImpulse) {
     throw new Error(`AI traffic collision probe failed: ${JSON.stringify(collisionResults)}`);
   }
 
