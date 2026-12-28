@@ -830,12 +830,13 @@ controls.querySelectorAll('button[data-key]').forEach(btn=>{
  btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);
  btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
 });
-let steerAngle=0,highQuality=false;
+let steerAngle=0,highQuality=false,resetHoldSeconds=0;
 function resetPlayerCar(){
  carBody.position.set(0,1.06,0);carBody.velocity.setZero();carBody.angularVelocity.setZero();
  carBody.force.setZero();carBody.torque.setZero();
  carBody.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),Math.PI);
  carBody.aabbNeedsUpdate=true;carBody.wakeUp();steerAngle=0;
+ resetHoldSeconds=1.25;
  for(let i=0;i<4;i++){
   playerVehicle.applyEngineForce(0,i);
   playerVehicle.setBrake(0,i);
@@ -981,6 +982,7 @@ function animate(){
  // Rear-wheel drive, four-wheel braking and speed-sensitive front-wheel steering.
  const forwardAxis=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
  const currentForwardSpeed=carBody.velocity.dot(forwardAxis);
+ const resetHolding=resetHoldSeconds>0;
  const steering=(left?1:0)-(right?1:0);
  const steeringLimit=.48*THREE.MathUtils.clamp(1-Math.abs(currentForwardSpeed)/58,.38,1);
  steerAngle=THREE.MathUtils.damp(steerAngle,steering*steeringLimit,5,dt);
@@ -988,14 +990,14 @@ function animate(){
  playerVehicle.setSteeringValue(steerAngle,1);
  for(let i=0;i<4;i++){
   playerVehicle.applyEngineForce(0,i);
-  playerVehicle.setBrake(0,i);
+  playerVehicle.setBrake(resetHolding?15000:0,i);
   playerVehicle.wheelInfos[i].frictionSlip=(handbrakeOn&&i>=2)?1.0:3.6;
  }
- if(forward&&currentForwardSpeed<42){
+ if(forward&&!resetHolding&&currentForwardSpeed<42){
   playerVehicle.applyEngineForce(-6200,2);
   playerVehicle.applyEngineForce(-6200,3);
  }
- if(reverse){
+ if(reverse&&!resetHolding){
   if(currentForwardSpeed>1.2){
    for(let i=0;i<4;i++)playerVehicle.setBrake(5200,i);
   }else if(currentForwardSpeed>-9){
@@ -1025,6 +1027,11 @@ function animate(){
  });
  // Fixed-step rigid-body simulation resolves the car, traffic and city collisions.
  physicsWorld.step(1/60,dt,4);
+ if(resetHoldSeconds>0){
+  resetHoldSeconds=Math.max(0,resetHoldSeconds-dt);
+  carBody.velocity.x=0;carBody.velocity.z=0;
+  carBody.angularVelocity.setZero();
+ }
  if(carBody.position.y<-5)resetPlayerCar();
  const playerForward=carBody.quaternion.vmult(new CANNON.Vec3(0,0,1));
  let velocity=carBody.velocity.dot(playerForward);
