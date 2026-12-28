@@ -233,7 +233,7 @@ for(let i=0;i<18;i++){
 
 // Premium sports sedan: exterior bodywork and a complete visible cockpit.
 const car=new THREE.Group();scene.add(car);car.position.set(0,.35,0);
-const paint=new THREE.MeshPhysicalMaterial({color:0x98251f,metalness:.72,roughness:.24,clearcoat:1,clearcoatRoughness:.12});
+const paint=new THREE.MeshPhysicalMaterial({color:0xf0bd08,metalness:.68,roughness:.2,clearcoat:1,clearcoatRoughness:.08});
 const trim=new THREE.MeshStandardMaterial({color:0x101519,metalness:.65,roughness:.3});
 const rubber=new THREE.MeshStandardMaterial({color:0x101214,roughness:.92});
 const chrome=new THREE.MeshStandardMaterial({color:0xb9c4c9,metalness:.9,roughness:.18});
@@ -264,6 +264,36 @@ for(const x of [-.91,.91]){
  const mirror=box(car,x*1.16,1.85,-1.18,.3,.2,.42,paint,true);
  box(car,x*1.16,1.85,-.96,.25,.12,.04,chrome);
  box(car,x*1.01,1.27,.1,.045,.08,.5,chrome);
+}
+// Lamborghini-inspired aero package: low splitter, sharp side skirts, vents and rear wing.
+const aero=new THREE.MeshStandardMaterial({color:0x090d10,metalness:.72,roughness:.26});
+const carbon=new THREE.MeshStandardMaterial({color:0x171c20,metalness:.48,roughness:.34});
+box(car,0,.62,-2.48,2.48,.12,.42,aero,true);
+box(car,0,.58,2.48,2.42,.16,.38,aero,true);
+for(const x of [-1,1]){
+ box(car,x*1.16,.72,0,.16,.18,3.65,aero,true);
+ box(car,x*1.02,1.22,-1.65,.38,.12,.72,paint,true);
+ box(car,x*1.13,1.22,-1.12,.12,.12,.55,carbon,true);
+ box(car,x*1.205,1.12,.72,.045,.34,.82,aero,true);
+ box(car,x*1.23,1.13,.72,.035,.16,.52,trim);
+ for(let j=0;j<3;j++)box(car,x*.55,1.405,-1.92+j*.12,.3,.025,.035,aero);
+}
+for(const x of [-.72,.72]){
+ const crease=box(car,x,1.405,-1.98,.035,.035,.72,chrome);
+ crease.rotation.y=x<0?-.14:.14;
+ box(car,x,1.03,-2.53,.55,.09,.12,headLampMat);
+}
+box(car,0,.68,2.53,1.7,.18,.22,carbon,true);
+for(let x=-.65;x<=.65;x+=.32)box(car,x,.58,2.66,.045,.25,.34,chrome);
+for(const x of [-.72,.72]){
+ box(car,x,1.58,2.05,.09,.42,.12,aero,true);
+ box(car,x,1.82,2.12,.16,.08,.22,chrome);
+}
+box(car,0,1.79,2.12,2.12,.12,.42,aero,true);
+box(car,0,1.86,2.12,2.08,.045,.35,paint,true);
+for(const x of [-1,1]){
+ box(car,x*1.2,.67,.25,.08,.08,2.25,carbon);
+ box(car,x*1.19,1.01,-.3,.045,.12,.65,chrome);
 }
 // Wheel assemblies with alloy rims and visible brake discs.
 const wheelMeshes=[];
@@ -444,7 +474,7 @@ controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <
 document.body.appendChild(controls);
 const speedReadout=document.querySelector('#speed');
 const gearReadout=document.querySelector('#gear');
-let cameraMode='first',headlightsOn=false,handbrakeOn=false;
+let cameraMode='third',headlightsOn=false,handbrakeOn=false;
 const headlights=[];
 for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);car.add(lamp);car.add(lamp.target);headlights.push(lamp);}
 const held=new Set();
@@ -474,6 +504,34 @@ controls.querySelectorAll('button[data-key]').forEach(btn=>{
  btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
 });
 let velocity=0,steerAngle=0,highQuality=false;
+// Mouse/touch orbit camera: drag to circle the supercar; wheel to zoom.
+let orbitYaw=0,orbitPitch=.28,orbitRadius=11.5,dragging=false,lastPointerX=0,lastPointerY=0;
+renderer.domElement.style.cursor='grab';
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(cameraMode!=='third')return;
+ dragging=true;lastPointerX=e.clientX;lastPointerY=e.clientY;
+ renderer.domElement.setPointerCapture(e.pointerId);
+ renderer.domElement.style.cursor='grabbing';
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!dragging||cameraMode!=='third')return;
+ const dx=e.clientX-lastPointerX,dy=e.clientY-lastPointerY;
+ lastPointerX=e.clientX;lastPointerY=e.clientY;
+ orbitYaw-=dx*.006;
+ orbitPitch=THREE.MathUtils.clamp(orbitPitch+dy*.004,-.12,1.05);
+});
+function stopOrbit(e){
+ dragging=false;renderer.domElement.style.cursor='grab';
+ if(e.pointerId!==undefined&&renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);
+}
+renderer.domElement.addEventListener('pointerup',stopOrbit);
+renderer.domElement.addEventListener('pointercancel',stopOrbit);
+renderer.domElement.addEventListener('wheel',e=>{
+ if(cameraMode!=='third')return;
+ e.preventDefault();
+ orbitRadius=THREE.MathUtils.clamp(orbitRadius+e.deltaY*.012,4.8,24);
+},{passive:false});
+
 const clock=new THREE.Clock();
 document.querySelector('#quality').addEventListener('click',()=>{
  highQuality=!highQuality;
@@ -541,9 +599,12 @@ function animate(){
   const look=car.localToWorld(lookPoint.clone());
   camera.position.copy(eye);camera.lookAt(look);camera.fov=72;
  }else{
-  const behind=new THREE.Vector3(Math.sin(car.rotation.y)*13,8.5,Math.cos(car.rotation.y)*13);
-  camera.position.lerp(car.position.clone().add(behind),.075);
-  camera.lookAt(car.position.x,car.position.y+1.2,car.position.z);camera.fov=52;
+  const yaw=car.rotation.y+orbitYaw;
+  const horizontal=Math.cos(orbitPitch)*orbitRadius;
+  const orbitOffset=new THREE.Vector3(Math.sin(yaw)*horizontal,Math.sin(orbitPitch)*orbitRadius+1.2,Math.cos(yaw)*horizontal);
+  const desired=car.position.clone().add(orbitOffset);
+  camera.position.lerp(desired,dragging ? .32 : .12);
+  camera.lookAt(car.position.x,car.position.y+1.05,car.position.z);camera.fov=48;
  }
  camera.updateProjectionMatrix();
  renderer.render(scene,camera);
