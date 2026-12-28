@@ -120,6 +120,12 @@ composer.addPass(motionBlurPass);
 // Emissive bloom makes lamps, brake lights, signals and illuminated displays glow.
 const emissiveBloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.72,0.42,0.78);
 composer.addPass(emissiveBloomPass);
+// Expensive cinematic effects start disabled; High Graphics enables them together.
+ssaoPass.enabled=false;
+motionBlurPass.enabled=false;
+emissiveBloomPass.enabled=false;
+roadReflection.visible=false;
+volumetricFog.visible=false;
 
 scene.add(new THREE.HemisphereLight(0xdceeff, 0x52604b, 2.0));
 const sun = new THREE.DirectionalLight(0xfff0d7, 3.1);
@@ -804,6 +810,7 @@ const gearReadout=document.querySelector('#gear');
 let cameraMode='third',headlightsOn=false,handbrakeOn=false;
 const headlights=[];
 for(const x of [-.72,.72]){const lamp=new THREE.SpotLight(0xdceeff,0,75,Math.PI/7,.35,1.5);lamp.position.set(x,1.2,-2.35);lamp.target.position.set(x,0,-22);carModel.add(lamp);carModel.add(lamp.target);headlights.push(lamp);}
+let renderFrameCount=0,lastSimulationDelta=0;
 const held=new Set();
 // Local browser-test diagnostics. This is never exposed on the published site.
 if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
@@ -823,6 +830,8 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
     frictionSlip:w.frictionSlip
    })),
    resetHoldSeconds,
+   renderFrameCount,
+   lastSimulationDelta,
    physicsBodies:physicsWorld.bodies.length
   })
  });
@@ -982,11 +991,16 @@ scene.traverse(object=>{
 const clock=new THREE.Clock();
 document.querySelector('#quality').addEventListener('click',()=>{
  highQuality=!highQuality;
- renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?2:1.25));
+ renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?1.6:1.0));
  renderer.shadowMap.enabled=true;
- sun.shadow.mapSize.set(highQuality?3072:2048,highQuality?3072:2048);
- sun.shadow.radius=highQuality?7:5;
- sun.shadow.blurSamples=highQuality?16:12;
+ sun.shadow.mapSize.set(highQuality?2048:1024,highQuality?2048:1024);
+ sun.shadow.radius=highQuality?7:3;
+ sun.shadow.blurSamples=highQuality?16:8;
+ ssaoPass.enabled=highQuality;
+ motionBlurPass.enabled=highQuality;
+ emissiveBloomPass.enabled=highQuality;
+ roadReflection.visible=highQuality;
+ volumetricFog.visible=highQuality;
  sun.shadow.needsUpdate=true;
  ssaoPass.kernelRadius=highQuality?10:6.5;
  ssaoPass.maxDistance=highQuality?.16:.11;
@@ -996,6 +1010,7 @@ document.querySelector('#quality').addEventListener('click',()=>{
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+ renderFrameCount++;lastSimulationDelta=dt;
  volumetricFog.material.uniforms.uTime.value=t;
  const forward=held.has('w')||held.has('ArrowUp');
  const reverse=held.has('s')||held.has('ArrowDown');
@@ -1141,6 +1156,6 @@ animate();
 addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?2:1.25));
+ renderer.setPixelRatio(Math.min(devicePixelRatio,highQuality?1.6:1.0));
  composer.setSize(innerWidth,innerHeight);
 });
