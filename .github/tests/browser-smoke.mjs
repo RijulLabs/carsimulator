@@ -160,8 +160,10 @@ try {
     throw new Error(`Building collision probe failed: ${JSON.stringify(collisionResults)}`);
   }
   if (!collisionResults?.traffic?.collisionEvent ||
-      !collisionResults.traffic.trafficImpulse) {
-    throw new Error(`AI traffic collision probe failed: ${JSON.stringify(collisionResults)}`);
+      !collisionResults.traffic.trafficImpulse ||
+      !collisionResults.traffic.impactRecoveryActive ||
+      !collisionResults.traffic.impulsePreservedAfterAI) {
+    throw new Error(`AI traffic collision recovery failed: ${JSON.stringify(collisionResults)}`);
   }
 
   const screenshotSaved = false;
