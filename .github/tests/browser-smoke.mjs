@@ -129,7 +129,13 @@ try {
   }
 
   await page.keyboard.press('r');
-  await page.waitForTimeout(500);
+  // The renderer may be slow on software WebGL. Wait for the next game frame
+  // to publish the reset state instead of assuming 500ms is always enough.
+  await page.waitForFunction(() => {
+    const speed = Number(document.querySelector('#speed')?.textContent ?? 999);
+    const gear = document.querySelector('#gear')?.textContent?.trim();
+    return gear === 'P' && speed <= 3;
+  }, { timeout: 15000, polling: 100 });
   const reset = await page.evaluate(() => ({
     speed: Number(document.querySelector('#speed')?.textContent ?? 0),
     gear: document.querySelector('#gear')?.textContent?.trim(),
