@@ -229,29 +229,115 @@ for(let i=0;i<18;i++){
  pedestrians.push({mesh:g,legs,phase:i*.7,dir:1});
 }
 
-// Player car: simple detailed body, cabin, glass, lights and four wheels.
-const car = new THREE.Group();
-scene.add(car);
-car.position.set(0,0.35,0);
-const paint = new THREE.MeshStandardMaterial({color:0xd52d27,metalness:.55,roughness:.28});
-const black = new THREE.MeshStandardMaterial({color:0x171c20,roughness:.72});
-const glass = new THREE.MeshStandardMaterial({color:0x243e4b,metalness:.35,roughness:.2});
-const lampMat = new THREE.MeshStandardMaterial({color:0xfff0c2,emissive:0xffd88a,emissiveIntensity:1.1});
-const tailMat = new THREE.MeshStandardMaterial({color:0xb51e19,emissive:0x5c0905,emissiveIntensity:.6});
-box(car,0,1.05,0,2.35,.72,4.5,paint,true);
-box(car,0,1.72,-.25,1.85,.85,2.25,paint,true);
-box(car,0,1.76,-.25,1.9,.68,2.28,glass);
-for(const x of [-1.05,1.05]) for(const z of [-1.45,1.45]){
- const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.28,16),black);
- wheel.rotation.z=Math.PI/2;wheel.position.set(x,.55,z);wheel.castShadow=true;car.add(wheel);
- const hub=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.3,12),new THREE.MeshStandardMaterial({color:0x9da5aa,metalness:.8,roughness:.25}));
- hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);car.add(hub);
+// Premium sports sedan: exterior bodywork and a complete visible cockpit.
+const car=new THREE.Group();scene.add(car);car.position.set(0,.35,0);
+const paint=new THREE.MeshPhysicalMaterial({color:0x98251f,metalness:.72,roughness:.24,clearcoat:1,clearcoatRoughness:.12});
+const trim=new THREE.MeshStandardMaterial({color:0x101519,metalness:.65,roughness:.3});
+const rubber=new THREE.MeshStandardMaterial({color:0x101214,roughness:.92});
+const chrome=new THREE.MeshStandardMaterial({color:0xb9c4c9,metalness:.9,roughness:.18});
+const windowGlass=new THREE.MeshPhysicalMaterial({color:0x193342,metalness:.25,roughness:.12,transparent:true,opacity:.72,clearcoat:1});
+const leather=new THREE.MeshStandardMaterial({color:0x171c20,roughness:.82});
+const redLeather=new THREE.MeshStandardMaterial({color:0x6e211d,roughness:.7});
+const dashMat=new THREE.MeshStandardMaterial({color:0x20282d,roughness:.55});
+const screenMat=new THREE.MeshStandardMaterial({color:0x061522,emissive:0x07324b,emissiveIntensity:.8,metalness:.2,roughness:.2});
+const headLampMat=new THREE.MeshStandardMaterial({color:0xeaf5ff,emissive:0xc8e8ff,emissiveIntensity:1.5});
+const tailLampMat=new THREE.MeshStandardMaterial({color:0x9e1010,emissive:0xe21b12,emissiveIntensity:1.4});
+box(car,0,1.03,0,2.42,.72,4.75,paint,true);
+box(car,0,1.37,-1.65,2.28,.24,1.1,paint,true);
+box(car,0,1.37,1.72,2.28,.24,1.15,paint,true);
+box(car,0,1.73,-.35,1.92,.88,2.65,paint,true);
+box(car,0,1.77,-.42,1.88,.68,2.55,windowGlass);
+box(car,0,2.16,-.38,1.9,.1,2.62,paint,true);
+// Front/rear bumpers, grille, badge, diffuser and detailed light bars.
+box(car,0,.78,-2.39,2.32,.28,.18,trim);
+box(car,0,.99,-2.49,1.18,.3,.08,trim);
+for(let x=-.48;x<=.48;x+=.16)box(car,x,.99,-2.54,.045,.22,.025,chrome);
+box(car,0,1.1,-2.59,.16,.16,.06,chrome);
+box(car,0,.78,2.4,2.3,.28,.18,trim);
+for(const x of [-.91,.91]){
+ box(car,x,1.18,-2.42,.48,.2,.12,headLampMat);
+ box(car,x,1.18,2.42,.48,.2,.12,tailLampMat);
+ box(car,x,1.55,-.8,.09,.9,.1,trim);
+ // Side mirrors and door handles.
+ const mirror=box(car,x*1.16,1.85,-1.18,.3,.2,.42,paint,true);
+ box(car,x*1.16,1.85,-.96,.25,.12,.04,chrome);
+ box(car,x*1.01,1.27,.1,.045,.08,.5,chrome);
 }
-for(const x of [-.78,.78]){
- box(car,x,1.12,2.27,.42,.22,.06,lampMat);
- box(car,x,1.12,-2.27,.42,.22,.06,tailMat);
+// Wheel assemblies with alloy rims and visible brake discs.
+const wheelMeshes=[];
+for(const x of [-1.12,1.12])for(const z of [-1.55,1.55]){
+ const tire=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.3,24),rubber);
+ tire.rotation.z=Math.PI/2;tire.position.set(x,.55,z);tire.castShadow=true;car.add(tire);wheelMeshes.push(tire);
+ const rim=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.315,24),chrome);rim.rotation.z=Math.PI/2;rim.position.copy(tire.position);car.add(rim);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.33,16),trim);hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);car.add(hub);
+ for(let j=0;j<10;j++){
+  const spoke=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,.035),chrome);
+  const angle=j*Math.PI/5;spoke.position.set(x+Math.cos(angle)*.2,.55+Math.sin(angle)*.2,z);car.add(spoke);
+ }
 }
-box(car,0,.62,0,2.1,.12,3.8,black);
+// Cockpit shell: seats, headrests, center console, dashboard and windshield frame.
+const cabin=new THREE.Group();car.add(cabin);
+box(cabin,0,1.43,-.55,1.78,.12,2.35,leather);
+for(const x of [-.52,.52]){
+ const seat=box(cabin,x,1.43,-.15,.68,.2,.78,leather);
+ box(cabin,x,1.92,.15,.68,1.05,.2,redLeather);
+ box(cabin,x,2.48,.16,.58,.42,.18,leather);
+ box(cabin,x,1.52,.53,.72,.13,.4,leather);
+}
+box(cabin,0,1.48,.65,.32,.24,1.25,dashMat);
+box(cabin,0,1.67,-1.48,1.9,.48,.38,dashMat);
+box(cabin,0,1.78,-1.29,1.25,.24,.035,screenMat);
+for(const x of [-.83,.83])box(cabin,x,1.78,-1.27,.2,.2,.04,trim);
+box(cabin,0,1.94,-1.46,1.95,.09,.4,leather);
+// Driver instrument binnacle and glowing gauge faces.
+box(cabin,-.57,1.94,-1.22,.76,.34,.12,trim);
+for(const x of [-.77,-.37]){
+ const gauge=new THREE.Mesh(new THREE.CircleGeometry(.13,24),screenMat);
+ gauge.position.set(x,1.96,-1.15);cabin.add(gauge);
+ const needle=box(cabin,x,1.96,-1.12,.018,.18,.025,headLampMat);needle.rotation.z=-.35;
+}
+box(cabin,.48,1.82,-1.22,.48,.3,.08,screenMat);
+for(const x of [-.52,.52]){
+ box(cabin,x,1.55,-1.4,.08,.55,.08,trim);
+ box(cabin,x,1.4,-1.43,.16,.08,.08,chrome);
+}
+// Steering column and a real torus steering wheel, with three spokes and horn pad.
+const steeringPivot=new THREE.Group();steeringPivot.position.set(-.58,1.72,-1.12);cabin.add(steeringPivot);
+const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.045,12,40),leather);steeringPivot.add(steeringWheel);
+const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.09,20),chrome);steeringHub.rotation.x=Math.PI/2;steeringHub.position.z=.01;steeringPivot.add(steeringHub);
+for(let i=0;i<3;i++){
+ const angle=i*Math.PI*2/3;
+ const spoke=box(steeringPivot,Math.cos(angle)*.18,Math.sin(angle)*.18,.015,.035,.37,.045,chrome);
+ spoke.rotation.z=angle-Math.PI/2;
+}
+// Gear selector, handbrake, cup holders and dashboard controls.
+box(cabin,.42,1.48,-.25,.5,.13,.72,trim);
+const gearStick=new THREE.Group();gearStick.position.set(.42,1.58,-.22);cabin.add(gearStick);
+const gearRod=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.35,10),chrome);gearRod.position.y=.12;gearStick.add(gearRod);
+const gearKnob=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),leather);gearKnob.position.y=.31;gearStick.add(gearKnob);
+for(const x of [.2,.62]){const cup=new THREE.Mesh(new THREE.CylinderGeometry(.1,.09,.08,16),trim);cup.position.set(x,1.58,.15);cabin.add(cup);}
+box(cabin,0,1.46,.5,.3,.08,.42,leather);
+// Pedal box with accelerator and brake plates.
+const pedals=new THREE.Group();pedals.position.set(-.15,.8,-1.08);cabin.add(pedals);
+const brakePedal=box(pedals,.18,.12,0,.16,.34,.09,chrome);
+const gasPedal=box(pedals,-.12,.12,-.02,.13,.28,.08,chrome);
+// Door panels and interior handles.
+for(const x of [-.91,.91]){
+ box(cabin,x,1.48,-.15,.1,.38,1.5,leather);
+ box(cabin,x*1.01,1.61,-.25,.12,.045,.3,chrome);
+}
+// Front/rear glass, pillars, roof rails and mirrors create a complete cabin silhouette.
+box(car,0,1.78,-1.73,1.68,.63,.055,windowGlass);
+box(car,0,1.78,1.03,1.65,.62,.05,windowGlass);
+for(const x of [-.91,.91]){
+ box(car,x,1.83,-1.68,.1,.85,.12,paint);
+ box(car,x,1.83,1.0,.1,.85,.12,paint);
+ box(car,x,2.12,-.35,.1,.16,2.55,paint);
+}
+// Camera anchors: driver eye point and a chase camera point.
+const eyePoint=new THREE.Vector3(-.12,2.18,-.62);
+const lookPoint=new THREE.Vector3(-.12,2.08,-12);
+const wheelSpin=wheelMeshes;
 const controls = document.createElement('div');
 controls.className='drive-ui';
 controls.innerHTML='<div class="drive-top"><div class="drive-title">CITY DRIVE <span>FREE ROAM</span><button id="quality" class="quality">HIGH GRAPHICS: OFF</button></div><div class="speed-box"><b id="speed">0</b><small>KM/H</small></div></div><div class="drive-bottom"><div class="steer"><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button></div><div class="pedals"><button data-key="ArrowDown" class="brake">BRAKE</button><button data-key="ArrowUp" class="accelerate">DRIVE</button></div></div><div class="drive-help">WASD / ARROW KEYS · DRIVE TO MOVE</div>';
