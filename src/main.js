@@ -822,6 +822,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
     brake:w.brake,
     frictionSlip:w.frictionSlip
    })),
+   resetHoldSeconds,
    physicsBodies:physicsWorld.bodies.length
   })
  });
