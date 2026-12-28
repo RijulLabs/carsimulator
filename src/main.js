@@ -3,6 +3,7 @@ import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examp
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
 import { AfterimagePass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/AfterimagePass.js';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js';
 
@@ -115,6 +116,9 @@ composer.addPass(ssaoPass);
 const motionBlurPass = new AfterimagePass();
 motionBlurPass.uniforms['damp'].value = 0.82;
 composer.addPass(motionBlurPass);
+// Emissive bloom makes lamps, brake lights, signals and illuminated displays glow.
+const emissiveBloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.72,0.42,0.78);
+composer.addPass(emissiveBloomPass);
 
 scene.add(new THREE.HemisphereLight(0xdceeff, 0x52604b, 2.0));
 const sun = new THREE.DirectionalLight(0xfff0d7, 3.1);
