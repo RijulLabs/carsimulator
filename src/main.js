@@ -211,30 +211,45 @@ const roofMat=new THREE.MeshStandardMaterial({color:0x555b5c,roughness:.95});
 const shopSignMat=new THREE.MeshStandardMaterial({color:0x203d4b,emissive:0x071a22,emissiveIntensity:.35});
 const doorFrameMat=new THREE.MeshStandardMaterial({color:0x555e61,metalness:.35,roughness:.65});
 let buildingIndex=0;
-for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
- if(Math.abs(gx)>4||Math.abs(gz)>4)continue;
- const cx=gx*block,cz=gz*block;
- // green courtyards and landscaped pockets in selected blocks
+// Roads run on a 62-unit grid. Place buildings in the blocks BETWEEN roads.
+for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
+ const blockMinX=gx*block,blockMinZ=gz*block;
+ const cx=blockMinX+block/2,cz=blockMinZ+block/2;
+ // Dedicated space for the hospital, police station and airport.
+ const airportParcel=blockMinX<305&&blockMinX+block>135&&blockMinZ<255&&blockMinZ+block>165;
+ const landmarkParcel=(gx===-2&&gz===0)||(gx===2&&gz===0);
+ if(airportParcel||landmarkParcel)continue;
+
+ // Courtyards fit inside the safe margins between sidewalks.
  const park=(Math.abs(gx*7+gz*3)%8===0);
  if(park){
-  box(scene,cx,0.18,cz,39,.25,39,new THREE.MeshStandardMaterial({color:0x789568}));
-  addStaticBox(cx,.18,cz,19.5,.125,19.5);
+  const parkMat=new THREE.MeshStandardMaterial({color:0x789568,roughness:1});
+  box(scene,cx,.18,cz,34,.25,34,parkMat);
+  addStaticBox(cx,.18,cz,17,.125,17);
   continue;
  }
- const count=3+Math.floor(rand()*4);
+
+ // Four fixed, separated parcels prevent neighbouring buildings overlapping.
+ const parcels=[[-9,-9],[9,-9],[-9,9],[9,9]];
+ const count=2+Math.floor(rand()*3);
+ for(let i=0;i<parcels.length;i++){
+  const j=i+Math.floor(rand()*(parcels.length-i));
+  [parcels[i],parcels[j]]=[parcels[j],parcels[i]];
+ }
  for(let n=0;n<count;n++){
-  const w=10+rand()*10,d=10+rand()*10;
-  const x=cx+(rand()-.5)*35,z=cz+(rand()-.5)*35;
+  const [ox,oz]=parcels[n];
+  const w=12+rand()*3,d=12+rand()*3;
+  const x=cx+ox+(rand()-.5),z=cz+oz+(rand()-.5);
   const floors=2+Math.floor(Math.pow(rand(),1.7)*13);
   const h=floors*(2.8+rand()*.35);
   const base=buildingColors[Math.floor(rand()*buildingColors.length)];
   const wall=new THREE.MeshStandardMaterial({color:base,roughness:.88});
   box(scene,x,h/2+.35,z,w,h,d,wall,true);
   addStaticBox(x,h/2+.35,z,w/2,h/2,d/2);
-  // Flat roof and small rooftop plant/equipment
+  // Flat roof and small rooftop plant/equipment.
   box(scene,x,h+.43,z,w+.15,.42,d+.15,roofMat);
-  if(rand()>.35)box(scene,x+(rand()-.5)*w*.45,h+1.1,z+(rand()-.5)*d*.4,2.2,1.1,2.2,roofMat);
-  // Repeated window bands on each visible face
+  if(rand()>.35)box(scene,x+(rand()-.5)*w*.45,h+.97,z+(rand()-.5)*d*.4,2.2,1.1,2.2,roofMat);
+  // Repeated windows on all four visible faces.
   const winMat=windowMats[Math.floor(rand()*windowMats.length)];
   const rows=Math.max(1,Math.floor(h/3.2));
   const cols=Math.max(2,Math.floor(w/2.8));
@@ -250,7 +265,7 @@ for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
    box(scene,x+w/2+.012,wy,wz,.045,1.25,.95,winMat);
    box(scene,x-w/2-.012,wy,wz,.045,1.25,.95,winMat);
   }
-  // Ground-floor entrance, framed glass door and a small storefront sign.
+  // Ground-floor entrance, framed glass door and storefront sign.
   box(scene,x,1.48,z+d/2+.075,1.35,2.12,.09,windowMats[1]);
   box(scene,x-.76,1.48,z+d/2+.09,.12,2.35,.16,doorFrameMat);
   box(scene,x+.76,1.48,z+d/2+.09,.12,2.35,.16,doorFrameMat);
@@ -323,8 +338,8 @@ function landmark(x,z,w,d,height,wallColor,sign){
  for(let i=0;i<sign.length;i++)box(g,(i-(sign.length-1)/2)*1.15,height+1.2,d/2+.49,.65,.12,.05,new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x777777}));
  return g;
 }
-landmark(-124,0,28,23,13,0xd8e1df,'HOSPITAL');
-landmark(124,0,26,22,11,0xc9c9c5,'POLICE');
+landmark(-93,31,28,23,13,0xd8e1df,'HOSPITAL');
+landmark(155,31,26,22,11,0xc9c9c5,'POLICE');
 const airport=new THREE.Group();airport.position.set(220,0,220);scene.add(airport);
 box(airport,0,.05,0,165,.12,62,new THREE.MeshStandardMaterial({color:0x33383d,roughness:.95}));
 addStaticBox(220,.05,220,82.5,.06,31,roadPhysicsMaterial);
