@@ -64,8 +64,17 @@ try {
       speed: document.querySelector('#speed')?.textContent?.trim(),
       gear: document.querySelector('#gear')?.textContent?.trim(),
       webgl: Boolean(canvas?.getContext('webgl2') || canvas?.getContext('webgl')),
+      debug: window.__CITY_DRIVE_DEBUG__?.() ?? null,
     };
   });
+  await page.waitForTimeout(2000);
+  const frameSample = await page.evaluate(() => ({
+    frameCount: window.__CITY_DRIVE_DEBUG__?.().renderFrameCount ?? null,
+    lastDelta: window.__CITY_DRIVE_DEBUG__?.().lastSimulationDelta ?? null,
+  }));
+  const measuredFps = initial.debug?.renderFrameCount != null && frameSample.frameCount != null
+    ? (frameSample.frameCount - initial.debug.renderFrameCount) / 2
+    : null;
 
   if (!initial.canvas || initial.width < 800 || initial.height < 500) {
     throw new Error(`Canvas did not initialise at the expected size: ${JSON.stringify(initial)}`);
@@ -103,6 +112,18 @@ try {
     throw new Error(`Headlight toggle failed: ${lightsLabel}`);
   }
 
+  // Verify the High Graphics button enables and then disables the advanced passes.
+  await page.locator('#quality').click();
+  const highGraphicsOn = await page.evaluate(() => window.__CITY_DRIVE_DEBUG__?.().graphics ?? null);
+  await page.locator('#quality').click();
+  const highGraphicsOff = await page.evaluate(() => window.__CITY_DRIVE_DEBUG__?.().graphics ?? null);
+  if (!highGraphicsOn?.highQuality || !highGraphicsOn.ssao || !highGraphicsOn.motionBlur ||
+      !highGraphicsOn.bloom || !highGraphicsOn.reflection || !highGraphicsOn.volumetricFog ||
+      highGraphicsOff?.highQuality || highGraphicsOff.ssao || highGraphicsOff.motionBlur ||
+      highGraphicsOff.bloom || highGraphicsOff.reflection || highGraphicsOff.volumetricFog) {
+    throw new Error(`High Graphics effect toggle failed: ${JSON.stringify({highGraphicsOn,highGraphicsOff})}`);
+  }
+
   await page.keyboard.press('r');
   await page.waitForTimeout(500);
   const reset = await page.evaluate(() => ({
@@ -119,9 +140,13 @@ try {
 
   console.log(JSON.stringify({
     initial,
+    frameSample,
+    measuredFps,
     driven,
     cameraLabel,
     lightsLabel,
+    highGraphicsOn,
+    highGraphicsOff,
     reset,
     screenshotSaved,
     screenshotError,
