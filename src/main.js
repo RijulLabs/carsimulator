@@ -18,6 +18,7 @@ camera.position.set(112, 105, 142);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.info.autoReset=false;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -916,6 +917,8 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    resetHoldSeconds,
    renderFrameCount,
    lastSimulationDelta,
+   renderStats:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
+   batching:{staticBatchCount:staticSceneBoxBatches.size,staticBoxes:Array.from(staticSceneBoxBatches.values()).reduce((sum,batch)=>sum+batch.items.length,0),trees:treeInstances.length,windows:windowInstanceCounts.reduce((sum,count)=>sum+count,0)},
    graphics:{highQuality,proceduralNoise:highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
    physicsBodies:physicsWorld.bodies.length
   })
@@ -1255,6 +1258,7 @@ function animate(){
  roadReflection.position.set(car.position.x, 0.105, car.position.z);
  roadReflection.rotation.z = 0;
  roadReflection.rotation.y = car.rotation.y+carModel.rotation.y;
+ renderer.info.reset();
  composer.render();
 }
 animate();
