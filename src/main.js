@@ -1,4 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
@@ -155,16 +156,46 @@ function box(parent, x,y,z,w,h,d,material,cast=false){
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;}}
 const rand=seeded(92173);
 
+// Rigid-body world: static city geometry and dynamic vehicles share one collision space.
+const physicsWorld=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
+physicsWorld.broadphase=new CANNON.SAPBroadphase(physicsWorld);
+physicsWorld.solver.iterations=10;
+physicsWorld.allowSleep=true;
+const roadPhysicsMaterial=new CANNON.Material('road');
+const vehiclePhysicsMaterial=new CANNON.Material('vehicle');
+const buildingPhysicsMaterial=new CANNON.Material('building');
+physicsWorld.defaultContactMaterial.friction=.55;
+physicsWorld.defaultContactMaterial.restitution=.015;
+physicsWorld.addContactMaterial(new CANNON.ContactMaterial(vehiclePhysicsMaterial,roadPhysicsMaterial,{friction:.82,restitution:.015}));
+function addStaticBox(x,y,z,hx,hy,hz,material=buildingPhysicsMaterial){
+ const body=new CANNON.Body({mass:0,material});
+ body.addShape(new CANNON.Box(new CANNON.Vec3(Math.max(.04,hx),Math.max(.04,hy),Math.max(.04,hz))));
+ body.position.set(x,y,z);
+ physicsWorld.addBody(body);
+ return body;
+}
+const groundBody=new CANNON.Body({mass:0,material:roadPhysicsMaterial});
+groundBody.addShape(new CANNON.Box(new CANNON.Vec3(310,.5,310)));
+groundBody.position.set(0,-1.1,0);
+physicsWorld.addBody(groundBody);
+// Invisible perimeter walls keep vehicles inside the playable city.
+addStaticBox(-312,8,0,.8,8,312);addStaticBox(312,8,0,.8,8,312);
+addStaticBox(0,8,-312,312,8,.8);addStaticBox(0,8,312,312,8,.8);
+
 // Ground and a connected city street grid.
 box(scene,0,-1.1,0,620,1,620,mats.grass);
 const roadWidth=18, block=62, span=310;
 for(let p=-span;p<=span;p+=block){
  box(scene,p,0,0,roadWidth,.18,620,mats.road);
  box(scene,0,0,p,620,.18,roadWidth,mats.road);
+ addStaticBox(p,0,0,roadWidth/2,.09,310,roadPhysicsMaterial);
+ addStaticBox(0,0,p,310,.09,roadWidth/2,roadPhysicsMaterial);
  // sidewalks on both sides of each road
  for(const s of [-1,1]){
   box(scene,p+s*11.1,.12,0,4,.24,620,mats.sidewalk);
   box(scene,0,.12,p+s*11.1,620,.24,4,mats.sidewalk);
+  addStaticBox(p+s*11.1,.12,0,2,.12,310);
+  addStaticBox(0,.12,p+s*11.1,310,.12,2);
  }
  // broken centre lane markings
  for(let t=-300;t<300;t+=13){
@@ -196,6 +227,7 @@ for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
   const base=buildingColors[Math.floor(rand()*buildingColors.length)];
   const wall=new THREE.MeshStandardMaterial({color:base,roughness:.88});
   box(scene,x,h/2+.35,z,w,h,d,wall,true);
+  addStaticBox(x,h/2+.35,z,w/2,h/2,d/2);
   // Flat roof and small rooftop plant/equipment
   box(scene,x,h+.43,z,w+.15,.42,d+.15,roofMat);
   if(rand()>.35)box(scene,x+(rand()-.5)*w*.45,h+1.1,z+(rand()-.5)*d*.4,2.2,1.1,2.2,roofMat);
@@ -223,6 +255,7 @@ for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
 function tree(x,z,scale=1){
  const group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);scene.add(group);
  const trunk=new THREE.Mesh(cylinderGeo,mats.trunk);trunk.position.y=2;trunk.scale.set(.38,4,.38);trunk.castShadow=true;group.add(trunk);
+ addStaticBox(x,2,z,.24,2,.24);
  const crown=new THREE.Mesh(sphereGeo,mats.leaf[Math.floor(rand()*mats.leaf.length)]);
  crown.position.y=5.1;crown.scale.set(2.1,2.6,2.0);crown.castShadow=true;group.add(crown);
 }
@@ -262,6 +295,7 @@ function landmark(x,z,w,d,height,wallColor,sign){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const wall=new THREE.MeshStandardMaterial({color:wallColor,roughness:.82});
  box(g,0,height/2,0,w,height,d,wall,true);
+ addStaticBox(x,height/2,z,w/2,height/2,d/2);
  box(g,0,height+.25,0,w+.5,.5,d+.5,roofMat);
  for(let yy=2.3;yy<height-1;yy+=2.7)for(let xx=-w/2+2;xx<w/2-1;xx+=3.3){
   box(g,xx,yy,d/2+.03,1.4,1.25,.06,windowMats[1]);
@@ -281,10 +315,12 @@ for(let z=-24;z<=24;z+=12)box(airport,0,.13,z,3,.04,5,mats.line);
 for(let x=-72;x<=72;x+=12)box(airport,x,.13,0,5,.04,.35,mats.line);
 const terminalMat=new THREE.MeshStandardMaterial({color:0xb8c5c8,metalness:.25,roughness:.55});
 box(airport,-65,6,-48,42,12,25,terminalMat,true);
+addStaticBox(155,6,172,21,6,12.5);
 box(airport,-65,12.2,-48,44,.5,27,roofMat);
 for(let x=-82;x<=-48;x+=5)box(airport,x,6.2,-35.35,3.8,7,.08,glass);
 const tower= new THREE.Group();tower.position.set(48,0,-48);airport.add(tower);
 box(tower,0,11,0,5,22,5,terminalMat,true);
+addStaticBox(268,11,172,2.5,11,2.5);
 box(tower,0,23,0,10,2,10,roofMat);
 box(tower,0,25,0,9,2,9,glass);
 for(let x=-3;x<=3;x+=2)box(tower,x,25,4.6,1.2,1.2,.1,windowMats[0]);
@@ -303,6 +339,7 @@ function trafficSignal(x,z,rot=0){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
  const poleMat=new THREE.MeshStandardMaterial({color:0x343a3d,metalness:.5});
  const pole=new THREE.Mesh(cylinderGeo,poleMat);pole.position.y=4;pole.scale.set(.12,8,.12);g.add(pole);
+ addStaticBox(x,3.2,z,.12,3.2,.12);
  box(g,0,7.4,0,.75,2.1,.6,black);
  const lamps=[];
  for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),new THREE.MeshStandardMaterial({color:0x333333,emissive:0x000000}));m.position.set(0,8.05-i*.62,.34);g.add(m);lamps.push(m);}
