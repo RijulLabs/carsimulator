@@ -210,12 +210,14 @@ function addStaticBox(x,y,z,hx,hy,hz,material=buildingPhysicsMaterial){
  const body=new CANNON.Body({mass:0,material});
  body.addShape(new CANNON.Box(new CANNON.Vec3(Math.max(.04,hx),Math.max(.04,hy),Math.max(.04,hz))));
  body.position.set(x,y,z);
+ body.isDrivableSurface=material===roadPhysicsMaterial;
  physicsWorld.addBody(body);
  return body;
 }
 const groundBody=new CANNON.Body({mass:0,material:roadPhysicsMaterial});
 groundBody.addShape(new CANNON.Box(new CANNON.Vec3(310,.5,310)));
 groundBody.position.set(0,-.5,0);
+groundBody.isDrivableSurface=true;
 physicsWorld.addBody(groundBody);
 // Invisible perimeter walls keep vehicles inside the playable city.
 addStaticBox(-312,8,0,.8,8,312);addStaticBox(312,8,0,.8,8,312);
@@ -566,6 +568,16 @@ for(let i=0;i<5;i++){
  const vehicle=makeTrafficCar([0x2d8b62,0xeeeeee,0x8b4ca1][i%3],x,62,-Math.PI/2);
  traffic.push({...vehicle,z:x,laneZ:62,axis:'x',speed:7+(i%2)*2});
 }
+
+// Track real impacts. Road and runway contacts are normal tyre support and
+// must not trigger the collision-recovery timer.
+traffic.forEach(vehicle=>{
+ vehicle.impactTimer=0;
+ vehicle.body.addEventListener('collide',event=>{
+  if(event.body?.isDrivableSurface)return;
+  vehicle.impactTimer=Math.max(vehicle.impactTimer,.9);
+ });
+});
 
 // Render each AI vehicle from independently updated InstancedMeshes. This keeps
 // all 12 rigid bodies/colliders while reducing repeated body/window/wheel draws.
@@ -1141,6 +1153,7 @@ function runCollisionProbes(){
  };
  const playerState=saveBody(carBody);
  const trafficStates=traffic.map(v=>saveBody(v.body));
+ const trafficImpactTimers=traffic.map(v=>v.impactTimer);
  const savedControls=playerVehicle.wheelInfos.map(w=>({engineForce:w.engineForce,brake:w.brake,steering:w.steering}));
  const results={};
  const heading=new CANNON.Quaternion();
@@ -1191,17 +1204,24 @@ function runCollisionProbes(){
   carBody.angularVelocity.setZero();
   for(let i=0;i<30&&!hitTraffic;i++)physicsWorld.step(1/60);
   carBody.removeEventListener('collide',onTrafficCollision);
+  const preControllerTrafficSpeed=target.velocity.length();
+  updateTrafficAI(1/60,0);
+  const postControllerTrafficVelocity=[target.velocity.x,target.velocity.y,target.velocity.z];
   results.traffic={
    collisionEvent:hitTraffic,
    playerEndZ:carBody.position.z,
    trafficEndZ:target.position.z,
    trafficVelocity:[target.velocity.x,target.velocity.y,target.velocity.z],
+   preControllerTrafficSpeed,
+   postControllerTrafficVelocity,
    trafficImpulse:target.velocity.length()>.05,
+   impactRecoveryActive:traffic[0].impactTimer>0,
+   impulsePreservedAfterAI:Math.hypot(postControllerTrafficVelocity[0],postControllerTrafficVelocity[2])>.1,
    trafficMoved:Math.abs(target.position.z-100)>.05
   };
  }finally{
   restoreBody(carBody,playerState);
-  traffic.forEach((v,index)=>restoreBody(v.body,trafficStates[index]));
+  traffic.forEach((v,index)=>{restoreBody(v.body,trafficStates[index]);v.impactTimer=trafficImpactTimers[index];});
   for(let i=0;i<savedControls.length;i++){
    playerVehicle.applyEngineForce(savedControls[i].engineForce,i);
    playerVehicle.setBrake(savedControls[i].brake,i);
@@ -1365,6 +1385,33 @@ document.querySelector('#quality').addEventListener('click',()=>{
  scene.fog.density=highQuality?.0017:.0022;
  document.querySelector('#quality').textContent='HIGH GRAPHICS: '+(highQuality?'ON':'OFF');
 });
+function updateTrafficAI(dt,t){
+ const lightPhase=Math.floor(t/12)%2;
+ traffic.forEach(v=>{
+  const b=v.body;
+  const recovering=v.impactTimer>0;
+  if(recovering)v.impactTimer=Math.max(0,v.impactTimer-dt);
+  // Blend towards lane targets. After a collision this is deliberately gentle,
+  // so physical impact velocity survives and the car recovers instead of snapping.
+  const blend=Math.min(1,dt*(recovering?1.2:5.0));
+  if(v.axis==='z'){
+   const stopForRed=v.laneX===62&&lightPhase===1&&b.position.z>43&&b.position.z<55;
+   const targetSpeed=stopForRed?0:v.speed;
+   const targetLateral=THREE.MathUtils.clamp((v.laneX-b.position.x)*.8,-2,2);
+   b.velocity.z+=(targetSpeed-b.velocity.z)*blend;
+   b.velocity.x+=(targetLateral-b.velocity.x)*blend;
+   if(b.position.z>300){b.position.z=-300;b.position.x=v.laneX;b.velocity.z=0;}
+  }else{
+   const stopForRed=v.laneZ===62&&lightPhase===0&&b.position.x>43&&b.position.x<55;
+   const targetSpeed=stopForRed?0:v.speed;
+   const targetLateral=THREE.MathUtils.clamp((v.laneZ-b.position.z)*.8,-2,2);
+   b.velocity.x+=(targetSpeed-b.velocity.x)*blend;
+   b.velocity.z+=(targetLateral-b.velocity.z)*blend;
+   if(b.position.x>300){b.position.x=-300;b.position.z=v.laneZ;b.velocity.x=0;}
+  }
+ });
+}
+
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
@@ -1406,22 +1453,7 @@ function animate(){
   playerVehicle.setBrake(8500,2);
   playerVehicle.setBrake(8500,3);
  }
- // AI cars have their own collision bodies and follow marked city lanes.
- traffic.forEach(v=>{
-  const b=v.body;
-  const lightPhase=Math.floor(t/12)%2;
-  if(v.axis==='z'){
-   const stopForRed=v.laneX===62&&lightPhase===1&&b.position.z>43&&b.position.z<55;
-   b.velocity.z=stopForRed?Math.max(0,b.velocity.z-18*dt):Math.min(v.speed,b.velocity.z+5*dt);
-   b.velocity.x=THREE.MathUtils.clamp((v.laneX-b.position.x)*.8,-2,2);
-   if(b.position.z>300){b.position.z=-300;b.position.x=v.laneX;}
-  }else{
-   const stopForRed=v.laneZ===62&&lightPhase===0&&b.position.x>43&&b.position.x<55;
-   b.velocity.x=stopForRed?Math.max(0,b.velocity.x-18*dt):Math.min(v.speed,b.velocity.x+5*dt);
-   b.velocity.z=THREE.MathUtils.clamp((v.laneZ-b.position.z)*.8,-2,2);
-   if(b.position.x>300){b.position.x=-300;b.position.z=v.laneZ;}
-  }
- });
+ updateTrafficAI(dt,t);
  // Fixed-step rigid-body simulation resolves the car, traffic and city collisions.
  physicsWorld.step(1/60,dt,4);
  if(resetHoldSeconds>0){
