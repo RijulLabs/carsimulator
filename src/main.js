@@ -832,6 +832,7 @@ if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
    resetHoldSeconds,
    renderFrameCount,
    lastSimulationDelta,
+   graphics:{highQuality,ssao:ssaoPass.enabled,motionBlur:motionBlurPass.enabled,bloom:emissiveBloomPass.enabled,reflection:roadReflection.visible,volumetricFog:volumetricFog.visible},
    physicsBodies:physicsWorld.bodies.length
   })
  });
