@@ -254,13 +254,13 @@ for(let gx=-4;gx<=4;gx++) for(let gz=-4;gz<=4;gz++){
   box(scene,x-.76,1.48,z+d/2+.09,.12,2.35,.16,doorFrameMat);
   box(scene,x+.76,1.48,z+d/2+.09,.12,2.35,.16,doorFrameMat);
   box(scene,x,2.78,z+d/2+.14,2.35,.34,.14,shopSignMat);
-  box(scene,x,2.78,z+d/2+.23,1.55,.055,.025,chrome);
+  box(scene,x,2.78,z+d/2+.23,1.55,.055,.025,doorFrameMat);
   if(h>13&&rand()>.55){
    const balconyY=5.1+Math.floor(rand()*2)*3;
    box(scene,x,balconyY,z+d/2+.18,w*.72,.1,.55,doorFrameMat);
-   box(scene,x-w*.36,balconyY+.48,z+d/2+.4,.08,.9,.08,chrome);
-   box(scene,x+w*.36,balconyY+.48,z+d/2+.4,.08,.9,.08,chrome);
-   box(scene,x,balconyY+.86,z+d/2+.4,w*.72,.08,.08,chrome);
+   box(scene,x-w*.36,balconyY+.48,z+d/2+.4,.08,.9,.08,doorFrameMat);
+   box(scene,x+w*.36,balconyY+.48,z+d/2+.4,.08,.9,.08,doorFrameMat);
+   box(scene,x,balconyY+.86,z+d/2+.4,w*.72,.08,.08,doorFrameMat);
   }
   buildingIndex++;
  }
@@ -920,7 +920,7 @@ function animate(){
   if(p.mesh.position.z>285)p.mesh.position.z=-285;
   p.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(p.phase+i*Math.PI)*.55;});
  });
- const phase=Math.floor(t/8)%2;
+ const phase=Math.floor(t/12)%2;
  signalHeads.forEach(signal=>setSignal(signal.lamps,signal.axis==='z'?(phase===0?2:0):(phase===1?2:0)));
  // Aircraft rolls along the runway, lifts off, loops overhead and returns to land.
  planeProgress=(planeProgress+dt*.035)%1;
