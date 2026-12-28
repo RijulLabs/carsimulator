@@ -1166,7 +1166,7 @@ function runCollisionProbes(){
   carBody.quaternion.copy(heading);
   carBody.velocity.set(0,0,-18);
   carBody.angularVelocity.setZero();
-  for(let i=0;i<90;i++)physicsWorld.step(1/60);
+  for(let i=0;i<30&&!hitHospital;i++)physicsWorld.step(1/60);
   carBody.removeEventListener('collide',onHospitalCollision);
   results.building={
    colliderFound:Boolean(hospitalCollider),
@@ -1189,7 +1189,7 @@ function runCollisionProbes(){
   carBody.quaternion.copy(heading);
   carBody.velocity.set(0,0,-12);
   carBody.angularVelocity.setZero();
-  for(let i=0;i<90;i++)physicsWorld.step(1/60);
+  for(let i=0;i<30&&!hitTraffic;i++)physicsWorld.step(1/60);
   carBody.removeEventListener('collide',onTrafficCollision);
   results.traffic={
    collisionEvent:hitTraffic,
