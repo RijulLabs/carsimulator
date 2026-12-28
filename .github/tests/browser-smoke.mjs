@@ -121,10 +121,10 @@ try {
     const off = window.__CITY_DRIVE_DEBUG__?.().graphics ?? null;
     return { highGraphicsOn:on, highGraphicsOff:off };
   });
-  if (!highGraphicsOn?.highQuality || !highGraphicsOn.proceduralNoise ||
-      !highGraphicsOn.ssao || !highGraphicsOn.motionBlur || !highGraphicsOn.bloom ||
-      !highGraphicsOn.reflection || !highGraphicsOn.volumetricFog ||
-      highGraphicsOff?.highQuality || highGraphicsOff.proceduralNoise ||
+  if (!highGraphicsOn?.highQuality || !highGraphicsOn.shadows ||
+      !highGraphicsOn.proceduralNoise || !highGraphicsOn.ssao || !highGraphicsOn.motionBlur ||
+      !highGraphicsOn.bloom || !highGraphicsOn.reflection || !highGraphicsOn.volumetricFog ||
+      highGraphicsOff?.highQuality || highGraphicsOff.shadows || highGraphicsOff.proceduralNoise ||
       highGraphicsOff.ssao || highGraphicsOff.motionBlur || highGraphicsOff.bloom ||
       highGraphicsOff.reflection || highGraphicsOff.volumetricFog) {
     throw new Error(`High Graphics effect toggle failed: ${JSON.stringify({highGraphicsOn,highGraphicsOff})}`);
