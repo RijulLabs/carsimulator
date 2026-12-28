@@ -337,8 +337,8 @@ for(const x of [-.91,.91]){
  box(car,x,2.12,-.35,.1,.16,2.55,paint);
 }
 // Camera anchors: driver eye point and a chase camera point.
-const eyePoint=new THREE.Vector3(-.12,2.18,-.62);
-const lookPoint=new THREE.Vector3(-.12,2.08,-12);
+const eyePoint=new THREE.Vector3(-.12,2.0,-.62);
+const lookPoint=new THREE.Vector3(-.12,1.98,-12);
 const wheelSpin=wheelMeshes;
 const controls = document.createElement('div');
 controls.className='drive-ui';
